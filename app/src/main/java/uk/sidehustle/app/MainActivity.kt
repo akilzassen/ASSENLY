@@ -3,6 +3,7 @@ package uk.sidehustle.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,50 +19,327 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Ink=Color(0xFF0B1714)
-private val Panel=Color(0xFF14231E)
-private val Lime=Color(0xFFA3F56B)
-private val Muted=Color(0xFF9BAAA2)
-data class Idea(val title:String,val category:String,val range:String,val note:String)
-private val ideas=listOf(
- Idea("Sell unused items","Reselling","£50–£300 / month","Start with items you own. Check completed-sale prices and fees before buying stock."),
- Idea("Local service gigs","Services","£100–£500 / month","Cleaning, garden help and small local jobs. Agree scope and payment first."),
- Idea("User research studies","Online","£20–£150 / month","Apply to reputable research panels. Invitations and earnings are not guaranteed."),
- Idea("Digital templates","Digital","£25–£250 / month","Create useful planners or spreadsheets; sales depend on demand and marketing."),
- Idea("Weekend event work","Flexible","£80–£400 / month","Look for verified employers and check travel costs, hours and pay terms."),
- Idea("Parking space rental","Property","Varies by area","Check lease, freeholder and insurer permission, then research local demand.")
+private val Ink = Color(0xFF0B1714)
+private val Panel = Color(0xFF14231E)
+private val Lime = Color(0xFFA3F56B)
+private val Muted = Color(0xFF9BAAA2)
+
+private data class Listing(
+    val title: String, val category: String, val price: String,
+    val location: String, val seller: String, val description: String,
+    val service: Boolean = false
 )
-class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{App()}}}
-@Composable fun App(){
- var tab by remember{mutableIntStateOf(0)}
- var search by remember{mutableStateOf("")}
- var filter by remember{mutableStateOf("All")}
- var saved by remember{mutableStateOf(setOf<String>())}
- var target by remember{mutableStateOf("300")}
- var hours by remember{mutableStateOf("5")}
- var earned by remember{mutableStateOf("0")}
- MaterialTheme(colorScheme=darkColorScheme(primary=Lime,background=Ink,surface=Panel,onSurface=Color.White,onBackground=Color.White)){
- Scaffold(containerColor=Ink,bottomBar={NavigationBar(containerColor=Panel){listOf("Discover","Calculator","Tracker","Saved").forEachIndexed{i,s->NavigationBarItem(selected=tab==i,onClick={tab=i},icon={Icon(when(i){0->Icons.Default.Explore;1->Icons.Default.Calculate;2->Icons.Default.ShowChart;else->Icons.Default.Bookmark},null)},label={Text(s,fontSize=10.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=Ink,selectedTextColor=Lime,indicatorColor=Lime,unselectedIconColor=Muted,unselectedTextColor=Muted))}}}){pad->
- Column(Modifier.fillMaxSize().padding(pad).padding(horizontal=18.dp)){
- Row(Modifier.fillMaxWidth().padding(vertical=16.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("SIDEHUSTLE",color=Lime,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp);Text("UK",fontSize=26.sp,fontWeight=FontWeight.Black)};Text("🇬🇧  UNITED KINGDOM",color=Muted,fontSize=10.sp)}
- when(tab){
- 0->{
-   Text("Make your spare hours count.",fontSize=28.sp,fontWeight=FontWeight.Bold,lineHeight=33.sp)
-   Text("Practical ways to earn extra in the UK.",color=Muted,modifier=Modifier.padding(top=5.dp,bottom=12.dp))
-   OutlinedTextField(search,{search=it},Modifier.fillMaxWidth(),placeholder={Text("Search opportunities…")},leadingIcon={Icon(Icons.Default.Search,null)},singleLine=true,shape=RoundedCornerShape(14.dp))
-   Surface(color=Panel,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth().padding(vertical=13.dp)){Column(Modifier.padding(16.dp)){Text("YOUR MONTHLY TARGET",color=Muted,fontSize=10.sp);Text("£300",color=Lime,fontSize=28.sp,fontWeight=FontWeight.Bold);Text("A planning goal, not a promise of earnings.",color=Muted,fontSize=11.sp)}}
-   Text("Explore opportunities",fontSize=18.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(bottom=8.dp))
-   Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("All","Reselling","Online","Services","Digital").forEach{FilterChip(selected=filter==it,onClick={filter=it},label={Text(it,fontSize=10.sp)})}}
-   val shown=ideas.filter{(filter=="All"||it.category==filter)&&(search.isBlank()||it.title.contains(search,true)||it.note.contains(search,true))}
-   LazyColumn(contentPadding=PaddingValues(top=10.dp,bottom=18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-    items(shown){idea->Surface(color=Panel,shape=RoundedCornerShape(17.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(15.dp)){Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(idea.category.uppercase(),color=Lime,fontSize=9.sp,fontWeight=FontWeight.Bold);Text(idea.title,fontSize=18.sp,fontWeight=FontWeight.Bold)};IconButton(onClick={saved=if(idea.title in saved)saved-idea.title else saved+idea.title}){Icon(if(idea.title in saved)Icons.Default.Bookmark else Icons.Default.BookmarkBorder,null,tint=Lime)}};Text(idea.range,color=Lime,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(top=5.dp));Text(idea.note,color=Muted,fontSize=12.sp,lineHeight=17.sp,modifier=Modifier.padding(top=6.dp))}}}
-    item{Text("Earning ranges are indicative examples, not verified market averages. Check current demand, fees, tax and platform terms.",color=Muted,fontSize=10.sp)}
-   }
-  }
- 1->Column(verticalArrangement=Arrangement.spacedBy(14.dp)){Text("Plan your target",fontSize=28.sp,fontWeight=FontWeight.Bold);Text("Work backwards from the extra income you want.",color=Muted);Surface(color=Panel,shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(17.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text("MONTHLY TARGET (£)",color=Muted,fontSize=10.sp);OutlinedTextField(target,{target=it.filter(Char::isDigit).take(5)},Modifier.fillMaxWidth(),singleLine=true);Text("HOURS PER WEEK",color=Muted,fontSize=10.sp);OutlinedTextField(hours,{hours=it.filter(Char::isDigit).take(2)},Modifier.fillMaxWidth(),singleLine=true);val h=hours.toDoubleOrNull()?:0.0;val t=target.toDoubleOrNull()?:0.0;val rate=if(h>0)t/(h*4.33)else 0.0;HorizontalDivider();Text("Required average",color=Muted);Text("£"+String.format("%.2f",rate)+" / hour",color=Lime,fontSize=28.sp,fontWeight=FontWeight.Bold);Text("Before costs and tax.",color=Muted,fontSize=11.sp)}};Text("Compare opportunities after travel, materials, platform fees and tax. This is a planning estimate, not take-home pay.",color=Muted,fontSize=12.sp)}
- 2->Column(verticalArrangement=Arrangement.spacedBy(14.dp)){Text("Your progress",fontSize=28.sp,fontWeight=FontWeight.Bold);Text("Track what you actually bring in.",color=Muted);Surface(color=Panel,shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(17.dp)){Text("RECORDED INCOME (£)",color=Muted,fontSize=10.sp);Text("£"+String.format("%.2f",earned.toDoubleOrNull()?:0.0),color=Lime,fontSize=30.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(vertical=8.dp));OutlinedTextField(earned,{earned=it.filter{c->c.isDigit()||c=='.'}.take(9)},Modifier.fillMaxWidth(),label={Text("Enter this month's income")});Text("Session-only tracker for now; data is not yet saved permanently.",color=Muted,fontSize=11.sp,modifier=Modifier.padding(top=9.dp))}}}
- else->Column(verticalArrangement=Arrangement.spacedBy(10.dp)){Text("Saved ideas",fontSize=28.sp,fontWeight=FontWeight.Bold);Text(if(saved.isEmpty())"Bookmark opportunities to build a shortlist." else saved.size.toString()+" saved opportunities",color=Muted);saved.forEach{Surface(color=Panel,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth()){Text(it,Modifier.padding(16.dp),fontWeight=FontWeight.SemiBold)}}}
- }
- }
-}}
+
+private val starterListings = listOf(
+    Listing("Apple iPhone 13 · 128GB", "Electronics", "£245", "Enfield, London", "MobileHub", "Good condition, fully working and ready for collection."),
+    Listing("IKEA desk and chair set", "Home & Garden", "£55", "Waltham Cross", "Sam R.", "Desk and chair bundle. Collection preferred."),
+    Listing("PlayStation 5 controller", "Gaming", "£32", "Edmonton, London", "Jay", "Official wireless controller, tested and working."),
+    Listing("Flat-pack furniture assembly", "Home services", "From £25", "North London", "FixRight Services", "Reliable furniture assembly. Message with the item and area.", true),
+    Listing("Garden tidy-up and lawn care", "Garden services", "From £30", "Enfield", "GreenHands", "One-off garden tidy-ups and regular maintenance.", true),
+    Listing("Beginner maths tutoring", "Tutoring", "£20 / hour", "Online / North London", "Aisha T.", "Friendly one-to-one tutoring for school-age students.", true)
+)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { MarketplaceApp() }
+    }
+}
+
+@Composable
+private fun MarketplaceApp() {
+    var tab by remember { mutableIntStateOf(0) }
+    var query by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("All") }
+    var listings by remember { mutableStateOf(starterListings) }
+    var saved by remember { mutableStateOf(setOf<String>()) }
+    var selected by remember { mutableStateOf<Listing?>(null) }
+    var showPost by remember { mutableStateOf(false) }
+    var showAccount by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var signedIn by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+
+    MaterialTheme(colorScheme = darkColorScheme(primary = Lime, background = Ink, surface = Panel, onSurface = Color.White, onBackground = Color.White)) {
+        Scaffold(
+            containerColor = Ink,
+            bottomBar = {
+                NavigationBar(containerColor = Panel) {
+                    val labels = listOf("Home", "Explore", "Sell", "Inbox", "Account")
+                    val icons = listOf(Icons.Default.Home, Icons.Default.Search, Icons.Default.AddBox, Icons.Default.ChatBubbleOutline, Icons.Default.Person)
+                    labels.forEachIndexed { i, label ->
+                        NavigationBarItem(
+                            selected = tab == i,
+                            onClick = { tab = i; selected = null },
+                            icon = { Icon(icons[i], contentDescription = label) },
+                            label = { Text(label, fontSize = 10.sp) },
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = Ink, selectedTextColor = Lime, indicatorColor = Lime, unselectedIconColor = Muted, unselectedTextColor = Muted)
+                        )
+                    }
+                }
+            }
+        ) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("SIDEHUSTLE UK", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
+                        Text("Marketplace", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    }
+                    IconButton(onClick = { tab = 4 }) { Icon(Icons.Default.AccountCircle, contentDescription = "Account", tint = Lime) }
+                }
+
+                when {
+                    showPost -> PostListingScreen(onCancel = { showPost = false }, onPublish = { title, cat, price, location, desc, service ->
+                        listings = listOf(Listing(title, cat, price, location, if (signedIn) name else "Your profile", desc, service)) + listings
+                        showPost = false
+                        tab = 1
+                        message = "Your listing has been added to this device preview."
+                    })
+                    showAccount -> AccountScreen(name, { name = it }, email, { email = it }, { signedIn = true; showAccount = false; message = "Profile preview created on this device." }, { showAccount = false })
+                    selected != null -> ListingDetail(selected!!, selected!!.title in saved, { saved = if (selected!!.title in saved) saved - selected!!.title else saved + selected!!.title }, { message = "Messaging will be available when online accounts are connected." }, { selected = null })
+                    else -> when (tab) {
+                        0 -> HomeScreen(listings, query, { query = it }, { selected = it }, { tab = 1 }, { showPost = true })
+                        1 -> ExploreScreen(listings, query, { query = it }, category, { category = it }, { selected = it })
+                        2 -> PostListingScreen(onCancel = { tab = 0 }, onPublish = { title, cat, price, location, desc, service ->
+                            listings = listOf(Listing(title, cat, price, location, if (signedIn) name else "Your profile", desc, service)) + listings
+                            tab = 1
+                            message = "Your listing has been added to this device preview."
+                        })
+                        3 -> InboxScreen()
+                        else -> ProfileScreen(signedIn, name, email, saved.size, listings.count { it.seller == name }, { showAccount = true }, { tab = 1; category = "All" })
+                    }
+                }
+                if (message.isNotBlank()) {
+                    Surface(color = Panel, modifier = Modifier.fillMaxWidth().clickable { message = "" }) {
+                        Text(message + "  ·  Tap to dismiss", color = Lime, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeScreen(listings: List<Listing>, query: String, onQuery: (String) -> Unit, onOpen: (Listing) -> Unit, onExplore: () -> Unit, onSell: () -> Unit) {
+    LazyColumn(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        item {
+            Text("Buy, sell, trade & earn.", fontSize = 27.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp)
+            Text("Find great local deals or turn your skills into income.", color = Muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+            OutlinedTextField(query, onQuery, Modifier.fillMaxWidth(), placeholder = { Text("Search items, services and more") }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true, shape = RoundedCornerShape(14.dp))
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActionTile("Buy & sell", Icons.Default.ShoppingBag, Modifier.weight(1f), onExplore)
+                ActionTile("Offer a service", Icons.Default.Handyman, Modifier.weight(1f), onExplore)
+                ActionTile("Post an ad", Icons.Default.AddCircle, Modifier.weight(1f), onSell)
+            }
+        }
+        item { SectionHeading("Browse categories", "SEE ALL", onExplore) }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { listOf("Electronics", "Home & Garden", "Gaming").forEach { CategoryPill(it, onExplore) } }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { listOf("Services", "Fashion", "Vehicles").forEach { CategoryPill(it, onExplore) } }
+            }
+        }
+        item { SectionHeading("Popular near you", "EXPLORE", onExplore) }
+        items(listings.take(5)) { ListingCard(it, onOpen) }
+        item { Text("Discover more listings and local services. New adverts can be posted from Sell.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 12.dp)) }
+    }
+}
+
+@Composable
+private fun ExploreScreen(listings: List<Listing>, query: String, onQuery: (String) -> Unit, category: String, onCategory: (String) -> Unit, onOpen: (Listing) -> Unit) {
+    val categories = listOf("All", "Electronics", "Home & Garden", "Gaming", "Services", "Tutoring", "Fashion", "Vehicles")
+    val filtered = listings.filter {
+        (category == "All" || it.category.contains(category, true) || (category == "Services" && it.service)) &&
+        (query.isBlank() || it.title.contains(query, true) || it.category.contains(query, true) || it.location.contains(query, true))
+    }
+    LazyColumn(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Text("Explore marketplace", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text("Items, local services and side hustles.", color = Muted, modifier = Modifier.padding(bottom = 8.dp))
+            OutlinedTextField(query, onQuery, Modifier.fillMaxWidth(), placeholder = { Text("What are you looking for?") }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true)
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                categories.take(4).forEach { FilterChip(selected = category == it, onClick = { onCategory(it) }, label = { Text(it, fontSize = 10.sp) }) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                categories.drop(4).forEach { FilterChip(selected = category == it, onClick = { onCategory(it) }, label = { Text(it, fontSize = 10.sp) }) }
+            }
+            Text("${filtered.size} listings", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+        }
+        items(filtered) { ListingCard(it, onOpen) }
+        if (filtered.isEmpty()) item { Text("No matches yet. Try another search or category.", color = Muted, modifier = Modifier.padding(20.dp)) }
+    }
+}
+
+@Composable
+private fun ListingCard(listing: Listing, onOpen: (Listing) -> Unit) {
+    Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().clickable { onOpen(listing) }) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(color = Color(0xFF263A31), shape = RoundedCornerShape(12.dp), modifier = Modifier.size(76.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(if (listing.service) Icons.Default.Handyman else Icons.Default.Inventory2, null, tint = Lime, modifier = Modifier.size(34.dp))
+                }
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(if (listing.service) "SERVICE" else listing.category.uppercase(), color = Lime, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(listing.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                Text(listing.location, color = Muted, fontSize = 11.sp)
+                Text(listing.price, color = Lime, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 3.dp))
+            }
+            Icon(Icons.Default.ChevronRight, null, tint = Muted)
+        }
+    }
+}
+
+@Composable
+private fun ListingDetail(listing: Listing, saved: Boolean, onSave: () -> Unit, onMessage: () -> Unit, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+        Text("‹  Back", color = Lime, modifier = Modifier.clickable { onBack() }.padding(vertical = 10.dp))
+        Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().height(170.dp)) {
+            Box(contentAlignment = Alignment.Center) { Icon(if (listing.service) Icons.Default.Handyman else Icons.Default.Inventory2, null, tint = Lime, modifier = Modifier.size(70.dp)) }
+        }
+        Text(listing.title, fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
+        Text(listing.price, color = Lime, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(listing.location, color = Muted, modifier = Modifier.padding(top = 4.dp))
+        HorizontalDivider(Modifier.padding(vertical = 14.dp), color = Panel)
+        Text("About this listing", fontWeight = FontWeight.Bold)
+        Text(listing.description, color = Muted, modifier = Modifier.padding(top = 5.dp))
+        Text("Listed by", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp))
+        Text(listing.seller, color = Muted)
+        Row(Modifier.fillMaxWidth().padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            OutlinedButton(onClick = onSave, modifier = Modifier.weight(1f)) { Icon(if (saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, null); Spacer(Modifier.width(5.dp)); Text(if (saved) "Saved" else "Save") }
+            Button(onClick = onMessage, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Chat, null); Spacer(Modifier.width(5.dp)); Text("Message") }
+        }
+        Text("Always meet safely, inspect items and agree terms before paying.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 18.dp))
+    }
+}
+
+@Composable
+private fun PostListingScreen(onCancel: () -> Unit, onPublish: (String, String, String, String, String, Boolean) -> Unit) {
+    var title by remember { mutableStateOf("") }
+    var price by remember { mutableStateOf("") }
+    var location by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("Electronics") }
+    var service by remember { mutableStateOf(false) }
+    LazyColumn(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        item {
+            Text("Create a listing", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text("Advertise an item, service or skill.", color = Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                FilterChip(selected = !service, onClick = { service = false; category = "Electronics" }, label = { Text("Item for sale") })
+                FilterChip(selected = service, onClick = { service = true; category = "Services" }, label = { Text("Offer a service") })
+            }
+            Text("TITLE", color = Muted, fontSize = 10.sp)
+            OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), placeholder = { Text("What are you selling or offering?") })
+            Text("CATEGORY", color = Muted, fontSize = 10.sp)
+            var expanded by remember { mutableStateOf(false) }
+            Box {
+                OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(category); Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null) }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    (if (service) listOf("Services", "Home services", "Garden services", "Tutoring", "Beauty", "Creative & digital", "Other services") else listOf("Electronics", "Home & Garden", "Gaming", "Fashion", "Vehicles", "Sports & leisure", "Other")).forEach {
+                        DropdownMenuItem(text = { Text(it) }, onClick = { category = it; expanded = false })
+                    }
+                }
+            }
+            Text(if (service) "PRICE / RATE" else "PRICE", color = Muted, fontSize = 10.sp)
+            OutlinedTextField(price, { price = it }, Modifier.fillMaxWidth(), placeholder = { Text(if (service) "e.g. From £25 or £20/hour" else "e.g. £50 or Open to offers") })
+            Text("LOCATION", color = Muted, fontSize = 10.sp)
+            OutlinedTextField(location, { location = it }, Modifier.fillMaxWidth(), placeholder = { Text("Town or postcode area") })
+            Text("DESCRIPTION", color = Muted, fontSize = 10.sp)
+            OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth().height(120.dp), placeholder = { Text("Describe condition, details, availability or what is included…") })
+            Text("Photo uploads, online publishing and buyer contact need the shared marketplace service to be connected.", color = Muted, fontSize = 11.sp)
+            Button(onClick = { if (title.isNotBlank() && price.isNotBlank() && location.isNotBlank()) onPublish(title, category, price, location, description, service) }, enabled = title.isNotBlank() && price.isNotBlank() && location.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Preview listing") }
+            TextButton(onClick = onCancel) { Text("Cancel") }
+        }
+    }
+}
+
+@Composable
+private fun InboxScreen() {
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Messages", fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Text("Your buyer and seller conversations will appear here.", color = Muted)
+        Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.MarkChatUnread, null, tint = Lime, modifier = Modifier.size(38.dp))
+                Text("No conversations yet", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                Text("Open a listing and message the seller to start a conversation.", color = Muted, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileScreen(signedIn: Boolean, name: String, email: String, savedCount: Int, listingCount: Int, onAccount: () -> Unit, onListings: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        Text("Your account", fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp)) {
+                Icon(Icons.Default.AccountCircle, null, tint = Lime, modifier = Modifier.size(48.dp))
+                Text(if (signedIn) name.ifBlank { "Your profile" } else "Welcome to SIDEHUSTLE UK", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                Text(if (signedIn) email else "Create a personal profile to manage your buying and selling.", color = Muted, fontSize = 12.sp)
+                Button(onClick = onAccount, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) { Text(if (signedIn) "Edit profile" else "Create account / Sign in") }
+            }
+        }
+        ProfileRow("My listings", "$listingCount listings", Icons.Default.Inventory, onListings)
+        ProfileRow("Saved items", "$savedCount saved", Icons.Default.Favorite, {})
+        ProfileRow("Purchases & orders", "Order history", Icons.Default.ReceiptLong, {})
+        ProfileRow("Seller profile", "Services, ratings and reviews", Icons.Default.Storefront, {})
+        Text("Account security, verified profiles, ratings and reviews will be enabled with online account services.", color = Muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun AccountScreen(name: String, onName: (String) -> Unit, email: String, onEmail: (String) -> Unit, onSave: () -> Unit, onCancel: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Personal account", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("Your profile details", color = Muted)
+        OutlinedTextField(name, onName, Modifier.fillMaxWidth(), label = { Text("Your name") }, singleLine = true)
+        OutlinedTextField(email, onEmail, Modifier.fillMaxWidth(), label = { Text("Email address") }, singleLine = true)
+        Text("This currently saves a local profile preview only. Secure sign-in and cross-device accounts require backend configuration.", color = Muted, fontSize = 11.sp)
+        Button(onClick = onSave, enabled = name.isNotBlank() && email.contains("@"), modifier = Modifier.fillMaxWidth()) { Text("Save profile preview") }
+        TextButton(onClick = onCancel) { Text("Cancel") }
+    }
+}
+
+@Composable
+private fun ActionTile(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, onClick: () -> Unit) {
+    Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = modifier.clickable { onClick() }) {
+        Column(Modifier.padding(vertical = 14.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, null, tint = Lime, modifier = Modifier.size(24.dp))
+            Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+@Composable
+private fun CategoryPill(label: String, onClick: () -> Unit) {
+    AssistChip(onClick = onClick, label = { Text(label, fontSize = 11.sp) }, leadingIcon = { Icon(Icons.Default.Category, null, modifier = Modifier.size(14.dp)) })
+}
+
+@Composable
+private fun SectionHeading(title: String, action: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text(action, color = Lime, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onClick() })
+    }
+}
+
+@Composable
+private fun ProfileRow(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Surface(color = Panel, shape = RoundedCornerShape(13.dp), modifier = Modifier.fillMaxWidth().clickable { onClick() }) {
+        Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = Lime)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(title, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, color = Muted, fontSize = 11.sp)
+            }
+            Icon(Icons.Default.ChevronRight, null, tint = Muted)
+        }
+    }
 }
