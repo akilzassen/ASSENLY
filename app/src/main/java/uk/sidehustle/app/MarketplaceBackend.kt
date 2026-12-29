@@ -1,0 +1,108 @@
+package uk.sidehustle.app
+
+import android.content.Context
+import android.net.Uri
+import io.github.jan.supabase.gotrue.providers.builtin.Email
+import io.github.jan.supabase.postgrest.from
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.util.UUID
+
+/**
+ * Authenticated marketplace data access.
+ * All requests use the public publishable key and are constrained by Supabase RLS.
+ * Never add a service-role key to this Android client.
+ */
+object MarketplaceBackend {
+    private val client get() = SideHustleSupabase.client
+
+    @Serializable
+    data class ListingRecord(
+        val id: String? = null,
+        @SerialName("seller_id") val sellerId: String? = null,
+        val title: String,
+        val description: String,
+        val category: String,
+        @SerialName("listing_type") val listingType: String,
+        @SerialName("price_pence") val pricePence: Int? = null,
+        @SerialName("price_label") val priceLabel: String,
+        @SerialName("location_name") val locationName: String,
+        val status: String = "active",
+        @SerialName("created_at") val createdAt: String? = null
+    )
+
+    suspend fun createAccount(displayName: String, email: String, password: String) {
+        client.auth.signUpWith(Email) {
+            this.email = email.trim()
+            this.password = password
+            data = buildJsonObject { put("display_name", displayName.trim()) }
+        }
+    }
+
+    suspend fun signIn(email: String, password: String) {
+        client.auth.signInWith(Email) {
+            this.email = email.trim()
+            this.password = password
+        }
+    }
+
+    suspend fun signOut() {
+        client.auth.signOut()
+    }
+
+    suspend fun currentUserId(): String? = client.auth.currentUserOrNull()?.id
+
+    suspend fun loadActiveListings(): List<ListingRecord> =
+        client.from("listings").select {
+            filter { eq("status", "active") }
+        }.decodeList()
+
+    suspend fun publishListing(
+        title: String,
+        description: String,
+        category: String,
+        isService: Boolean,
+        priceLabel: String,
+        location: String
+    ) {
+        val userId = currentUserId() ?: error("Sign in before publishing a listing.")
+        val numericPrice = Regex("\\d+(?:\\.\\d{1,2})?")
+            .find(priceLabel.replace(",", ""))
+            ?.value
+            ?.toBigDecimalOrNull()
+            ?.multiply(java.math.BigDecimal(100))
+            ?.toInt()
+        val record = ListingRecord(
+            sellerId = userId,
+            title = title.trim(),
+            description = description.trim(),
+            category = category,
+            listingType = if (isService) "service" else "item",
+            pricePence = numericPrice,
+            priceLabel = priceLabel.trim(),
+            locationName = location.trim()
+        )
+        client.from("listings").insert(record)
+    }
+
+    suspend fun uploadListingPhoto(context: Context, listingId: String, uri: Uri): String {
+        val userId = currentUserId() ?: error("Sign in before uploading photos.")
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: error("Could not read the selected photo.")
+        require(bytes.size <= 10 * 1024 * 1024) { "Each photo must be 10 MB or smaller." }
+        val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+        require(mime in setOf("image/jpeg", "image/png", "image/webp")) {
+            "Choose a JPG, PNG or WebP image."
+        }
+        val extension = when (mime) {
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            else -> "jpg"
+        }
+        val path = "$userId/$listingId/${UUID.randomUUID()}.$extension"
+        client.storage.from("listing-photos").upload(path, bytes)
+        return path
+    }
+}
