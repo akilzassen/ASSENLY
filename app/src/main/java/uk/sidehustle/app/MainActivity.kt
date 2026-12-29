@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
+import coil.compose.AsyncImage
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,7 +28,8 @@ private val Muted = Color(0xFF9BAAA2)
 private data class Listing(
     val title: String, val category: String, val price: String,
     val location: String, val seller: String, val description: String,
-    val service: Boolean = false
+    val service: Boolean = false,
+    val imageUrl: String = ""
 )
 
 private val starterListings = listOf(
@@ -66,8 +68,8 @@ private fun MarketplaceApp() {
             containerColor = Ink,
             bottomBar = {
                 NavigationBar(containerColor = Panel) {
-                    val labels = listOf("Home", "Explore", "Sell", "Inbox", "Account")
-                    val icons = listOf(Icons.Default.Home, Icons.Default.Search, Icons.Default.AddBox, Icons.Default.ChatBubbleOutline, Icons.Default.Person)
+                    val labels = listOf("Home", "Explore", "Sell", "Inbox", "Saved", "Account")
+                    val icons = listOf(Icons.Default.Home, Icons.Default.Search, Icons.Default.AddBox, Icons.Default.ChatBubbleOutline, Icons.Default.Bookmark, Icons.Default.Person)
                     labels.forEachIndexed { i, label ->
                         NavigationBarItem(
                             selected = tab == i,
@@ -107,6 +109,7 @@ private fun MarketplaceApp() {
                             message = "Your listing has been added to this device preview."
                         })
                         3 -> InboxScreen()
+                        4 -> SavedScreen(listings.filter { it.title in saved }, { selected = it })
                         else -> ProfileScreen(signedIn, name, email, saved.size, listings.count { it.seller == name }, { showAccount = true }, { tab = 1; category = "All" })
                     }
                 }
@@ -179,10 +182,8 @@ private fun ExploreScreen(listings: List<Listing>, query: String, onQuery: (Stri
 private fun ListingCard(listing: Listing, onOpen: (Listing) -> Unit) {
     Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().clickable { onOpen(listing) }) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(color = Color(0xFF263A31), shape = RoundedCornerShape(12.dp), modifier = Modifier.size(76.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(if (listing.service) Icons.Default.Handyman else Icons.Default.Inventory2, null, tint = Lime, modifier = Modifier.size(34.dp))
-                }
+            Surface(color = Color(0xFF263A31), shape = RoundedCornerShape(12.dp), modifier = Modifier.size(96.dp)) {
+                if (listing.imageUrl.isNotBlank()) AsyncImage(model = listing.imageUrl, contentDescription = listing.title, modifier = Modifier.fillMaxSize()) else Box(contentAlignment = Alignment.Center) { Icon(if (listing.service) Icons.Default.Handyman else Icons.Default.Inventory2, null, tint = Lime, modifier = Modifier.size(34.dp)) }
             }
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(if (listing.service) "SERVICE" else listing.category.uppercase(), color = Lime, fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -199,8 +200,8 @@ private fun ListingCard(listing: Listing, onOpen: (Listing) -> Unit) {
 private fun ListingDetail(listing: Listing, saved: Boolean, onSave: () -> Unit, onMessage: () -> Unit, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         Text("‹  Back", color = Lime, modifier = Modifier.clickable { onBack() }.padding(vertical = 10.dp))
-        Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().height(170.dp)) {
-            Box(contentAlignment = Alignment.Center) { Icon(if (listing.service) Icons.Default.Handyman else Icons.Default.Inventory2, null, tint = Lime, modifier = Modifier.size(70.dp)) }
+        Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().height(220.dp)) {
+            if (listing.imageUrl.isNotBlank()) AsyncImage(model = listing.imageUrl, contentDescription = listing.title, modifier = Modifier.fillMaxSize()) else Box(contentAlignment = Alignment.Center) { Icon(if (listing.service) Icons.Default.Handyman else Icons.Default.Inventory2, null, tint = Lime, modifier = Modifier.size(70.dp)) }
         }
         Text(listing.title, fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
         Text(listing.price, color = Lime, fontSize = 24.sp, fontWeight = FontWeight.Bold)
@@ -256,6 +257,15 @@ private fun PostListingScreen(onCancel: () -> Unit, onPublish: (String, String, 
             Button(onClick = { if (title.isNotBlank() && price.isNotBlank() && location.isNotBlank()) onPublish(title, category, price, location, description, service) }, enabled = title.isNotBlank() && price.isNotBlank() && location.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Preview listing") }
             TextButton(onClick = onCancel) { Text("Cancel") }
         }
+    }
+}
+
+@Composable
+private fun SavedScreen(listings: List<Listing>, onOpen: (Listing) -> Unit) {
+    LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text("Saved listings", fontSize = 27.sp, fontWeight = FontWeight.Bold); Text("Your shortlist of items and services.", color = Muted) }
+        if (listings.isEmpty()) item { Text("Nothing saved yet. Tap the bookmark on a listing to keep it here.", color = Muted, modifier = Modifier.padding(20.dp)) }
+        items(listings) { ListingCard(it, onOpen) }
     }
 }
 
