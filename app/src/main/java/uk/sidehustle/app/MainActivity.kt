@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import io.github.jan.supabase.gotrue.auth
 
 private val Ink = Color(0xFFF5F7F5)
 private val Panel = Color(0xFFFFFFFF)
