@@ -59,6 +59,7 @@ create table if not exists public.favourites (
 
 create table if not exists public.conversations (
   id uuid primary key default gen_random_uuid(),
+  created_by uuid not null references public.profiles(id) on delete cascade,
   listing_id uuid references public.listings(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -178,9 +179,16 @@ using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "Conversation members read conversations" on public.conversations for select
 using (exists (select 1 from public.conversation_members m where m.conversation_id = id and m.user_id = auth.uid()));
 create policy "Authenticated users start conversations" on public.conversations for insert
-with check (auth.uid() is not null);
+with check (auth.uid() = created_by);
 create policy "Members read membership" on public.conversation_members for select using (user_id = auth.uid());
-create policy "Users join as themselves" on public.conversation_members for insert with check (user_id = auth.uid());
+create policy "Conversation creator or listing seller can add themselves" on public.conversation_members for insert
+with check (
+  user_id = auth.uid() and exists (
+    select 1 from public.conversations c
+    left join public.listings l on l.id = c.listing_id
+    where c.id = conversation_id and (c.created_by = auth.uid() or l.seller_id = auth.uid())
+  )
+);
 create policy "Members read messages" on public.messages for select
 using (exists (select 1 from public.conversation_members m where m.conversation_id = messages.conversation_id and m.user_id = auth.uid()));
 create policy "Members send as themselves" on public.messages for insert
