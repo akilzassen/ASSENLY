@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -125,6 +126,14 @@ private fun MarketplaceApp() {
                     Surface(color = Panel, modifier = Modifier.fillMaxWidth().clickable { message = "" }) {
                         Text(message + "  ·  Tap to dismiss", color = Lime, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
                     }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 5.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("✦  A K I L  ✦", color = Color(0xFF9A7947), fontFamily = FontFamily.Serif,
+                        fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
