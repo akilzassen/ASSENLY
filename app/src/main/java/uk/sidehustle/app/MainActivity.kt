@@ -33,12 +33,12 @@ private data class Listing(
 )
 
 private val starterListings = listOf(
-    Listing("Apple iPhone 13 · 128GB", "Electronics", "£245", "Enfield, London", "MobileHub", "Good condition, fully working and ready for collection."),
-    Listing("IKEA desk and chair set", "Home & Garden", "£55", "Waltham Cross", "Sam R.", "Desk and chair bundle. Collection preferred."),
-    Listing("PlayStation 5 controller", "Gaming", "£32", "Edmonton, London", "Jay", "Official wireless controller, tested and working."),
-    Listing("Flat-pack furniture assembly", "Home services", "From £25", "North London", "FixRight Services", "Reliable furniture assembly. Message with the item and area.", true),
-    Listing("Garden tidy-up and lawn care", "Garden services", "From £30", "Enfield", "GreenHands", "One-off garden tidy-ups and regular maintenance.", true),
-    Listing("Beginner maths tutoring", "Tutoring", "£20 / hour", "Online / North London", "Aisha T.", "Friendly one-to-one tutoring for school-age students.", true)
+    Listing("Apple iPhone 13 · 128GB", "Electronics", "£245", "Enfield, London", "MobileHub", "Good condition, fully working and ready for collection.", imageUrl = "https://images.unsplash.com/photo-1592750475338-74b7b21085ab?w=900"),
+    Listing("IKEA desk and chair set", "Home & Garden", "£55", "Waltham Cross", "Sam R.", "Desk and chair bundle. Collection preferred.", imageUrl = "https://images.unsplash.com/photo-151.office-desk?w=900"),
+    Listing("PlayStation 5 controller", "Gaming", "£32", "Edmonton, London", "Jay", "Official wireless controller, tested and working.", imageUrl = "https://images.unsplash.com/photo-1606144042614-b2417e99c4e3?w=900"),
+    Listing("Flat-pack furniture assembly", "Home services", "From £25", "North London", "FixRight Services", "Reliable furniture assembly. Message with the item and area.", true, "https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=900"),
+    Listing("Garden tidy-up and lawn care", "Garden services", "From £30", "Enfield", "GreenHands", "One-off garden tidy-ups and regular maintenance.", true, "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=900"),
+    Listing("Beginner maths tutoring", "Tutoring", "£20 / hour", "Online / North London", "Aisha T.", "Friendly one-to-one tutoring for school-age students.", true, "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=900")
 )
 
 class MainActivity : ComponentActivity() {
