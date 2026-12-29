@@ -33,6 +33,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 private val Ink = Color(0xFFF5F7F5)
 private val Panel = Color(0xFFFFFFFF)
@@ -79,7 +82,30 @@ private fun MarketplaceApp() {
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var signedIn by remember { mutableStateOf(false) }
+    var authBusy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        try {
+            val userId = MarketplaceBackend.currentUserId()
+            if (userId != null) {
+                signedIn = true
+                email = SideHustleSupabase.client.auth.currentUserOrNull()?.email ?: ""
+                name = email.substringBefore("@").ifBlank { "Member" }
+            }
+            val remote = MarketplaceBackend.loadActiveListings()
+            if (remote.isNotEmpty()) {
+                listings = remote.map { row ->
+                    Listing(row.title, row.category, row.priceLabel, row.locationName,
+                        "SIDEHUSTLE seller", row.description, row.listingType == "service")
+                }
+            } else if (userId != null) {
+                listings = emptyList()
+            }
+        } catch (e: Exception) {
+            message = "Online marketplace unavailable: ${e.message ?: "check connection"}"
+        }
+    }
     var locationLabel by remember { mutableStateOf("Location not set") }
     val context = LocalContext.current
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
@@ -124,21 +150,83 @@ private fun MarketplaceApp() {
 
                 when {
                     showPost -> PostListingScreen(onCancel = { showPost = false }, onPublish = { title, cat, price, location, desc, service, imageUris ->
-                        listings = listOf(Listing(title, cat, price, location, if (signedIn) name else "Your profile", desc, service, imageUris = imageUris)) + listings
-                        showPost = false
-                        tab = 1
-                        message = "Your listing has been added to this device preview."
+                        if (!signedIn) {
+                            message = "Create an account or sign in before publishing."
+                            showAccount = true
+                        } else {
+                            authBusy = true
+                            scope.launch {
+                                try {
+                                    val id = MarketplaceBackend.publishListing(title, desc, cat, service, price, location)
+                                    imageUris.forEachIndexed { index, uri ->
+                                        val path = MarketplaceBackend.uploadListingPhoto(context, id, android.net.Uri.parse(uri))
+                                        MarketplaceBackend.attachListingPhoto(id, path, index)
+                                    }
+                                    listings = listOf(Listing(title, cat, price, location, name, desc, service, imageUris = imageUris)) + listings
+                                    showPost = false
+                                    tab = 1
+                                    message = "Listing published to the shared marketplace."
+                                } catch (e: Exception) {
+                                    message = "Could not publish listing: ${e.message ?: "please try again"}"
+                                } finally { authBusy = false }
+                            }
+                        }
                     })
-                    showAccount -> AccountScreen(name, { name = it }, email, { email = it }, { signedIn = true; showAccount = false; message = "Profile preview created on this device." }, { showAccount = false })
+                    showAccount -> AccountScreen(name, { name = it }, email, { email = it }, authBusy,
+                        onSignIn = { password ->
+                            authBusy = true
+                            scope.launch {
+                                try {
+                                    MarketplaceBackend.signIn(email, password)
+                                    signedIn = true
+                                    name = name.ifBlank { email.substringBefore("@") }
+                                    showAccount = false
+                                    val remote = MarketplaceBackend.loadActiveListings()
+                                    listings = remote.map { row -> Listing(row.title, row.category, row.priceLabel, row.locationName, "SIDEHUSTLE seller", row.description, row.listingType == "service") }
+                                    message = "Signed in. You are connected to the shared marketplace."
+                                } catch (e: Exception) { message = "Sign-in failed: ${e.message ?: "check your details"}" }
+                                finally { authBusy = false }
+                            }
+                        },
+                        onCreate = { password ->
+                            authBusy = true
+                            scope.launch {
+                                try {
+                                    MarketplaceBackend.createAccount(name, email, password)
+                                    message = "Account request submitted. Check your email to verify your address, then sign in."
+                                    showAccount = false
+                                } catch (e: Exception) { message = "Account creation failed: ${e.message ?: "please try again"}" }
+                                finally { authBusy = false }
+                            }
+                        },
+                        onSignOut = {
+                            authBusy = true
+                            scope.launch { try { MarketplaceBackend.signOut(); signedIn = false; name = ""; message = "Signed out." } catch (e: Exception) { message = e.message ?: "Sign-out failed" } finally { authBusy = false } }
+                        },
+                        onCancel = { showAccount = false })
                     checkoutListing != null -> CheckoutScreen(checkoutListing!!, { checkoutListing = null }, { method -> message = "$method checkout selected. Secure payment provider connection is not enabled yet."; checkoutListing = null })
                     selected != null -> ListingDetail(selected!!, selected!!.title in saved, { saved = if (selected!!.title in saved) saved - selected!!.title else saved + selected!!.title }, { message = "Messaging will be available when online accounts are connected." }, { checkoutListing = selected }, { selected = null })
                     else -> when (tab) {
                         0 -> HomeScreen(listings, query, { query = it }, { selected = it }, { tab = 1 }, { showPost = true }, locationLabel, locateUser)
                         1 -> ExploreScreen(listings, query, { query = it }, category, { category = it }, { selected = it })
                         2 -> PostListingScreen(onCancel = { tab = 0 }, onPublish = { title, cat, price, location, desc, service, imageUris ->
-                            listings = listOf(Listing(title, cat, price, location, if (signedIn) name else "Your profile", desc, service, imageUris = imageUris)) + listings
-                            tab = 1
-                            message = "Your listing has been added to this device preview."
+                            if (!signedIn) { showAccount = true; message = "Sign in or create an account to publish." }
+                            else {
+                                authBusy = true
+                                scope.launch {
+                                    try {
+                                        val id = MarketplaceBackend.publishListing(title, desc, cat, service, price, location)
+                                        imageUris.forEachIndexed { index, uri ->
+                                            val path = MarketplaceBackend.uploadListingPhoto(context, id, android.net.Uri.parse(uri))
+                                            MarketplaceBackend.attachListingPhoto(id, path, index)
+                                        }
+                                        listings = listOf(Listing(title, cat, price, location, name, desc, service, imageUris = imageUris)) + listings
+                                        tab = 1
+                                        message = "Listing published to the shared marketplace."
+                                    } catch (e: Exception) { message = "Could not publish listing: ${e.message ?: "please try again"}" }
+                                    finally { authBusy = false }
+                                }
+                            }
                         })
                         3 -> InboxScreen()
                         4 -> SavedScreen(listings.filter { it.title in saved }, { selected = it })
@@ -410,14 +498,30 @@ private fun ProfileScreen(signedIn: Boolean, name: String, email: String, savedC
 }
 
 @Composable
-private fun AccountScreen(name: String, onName: (String) -> Unit, email: String, onEmail: (String) -> Unit, onSave: () -> Unit, onCancel: () -> Unit) {
+private fun AccountScreen(
+    name: String, onName: (String) -> Unit, email: String, onEmail: (String) -> Unit,
+    busy: Boolean, onSignIn: (String) -> Unit, onCreate: (String) -> Unit,
+    onSignOut: () -> Unit, onCancel: () -> Unit
+) {
+    var password by remember { mutableStateOf("") }
+    var createMode by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Personal account", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text("Your profile details", color = Muted)
-        OutlinedTextField(name, onName, Modifier.fillMaxWidth(), label = { Text("Your name") }, singleLine = true)
+        Text("Your SIDEHUSTLE account", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("Sign in to publish listings and see the shared marketplace.", color = Muted)
+        OutlinedTextField(name, onName, Modifier.fillMaxWidth(), label = { Text("Display name") }, singleLine = true)
         OutlinedTextField(email, onEmail, Modifier.fillMaxWidth(), label = { Text("Email address") }, singleLine = true)
-        Text("This currently saves a local profile preview only. Secure sign-in and cross-device accounts require backend configuration.", color = Muted, fontSize = 11.sp)
-        Button(onClick = onSave, enabled = name.isNotBlank() && email.contains("@"), modifier = Modifier.fillMaxWidth()) { Text("Save profile preview") }
+        OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = createMode, onCheckedChange = { createMode = it })
+            Text("Create a new account")
+        }
+        Button(
+            onClick = { if (createMode) onCreate(password) else onSignIn(password) },
+            enabled = !busy && email.contains("@") && password.length >= 6 && (!createMode || name.isNotBlank()),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (busy) "Please wait…" else if (createMode) "Create account" else "Sign in") }
+        Text("New accounts may require email verification. Use at least 6 characters for your password.", color = Muted, fontSize = 11.sp)
+        OutlinedButton(onClick = onSignOut, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
         TextButton(onClick = onCancel) { Text("Cancel") }
     }
 }
