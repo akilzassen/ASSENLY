@@ -3,6 +3,8 @@ package uk.sidehustle.app
 import android.content.Context
 import android.net.Uri
 import io.github.jan.supabase.gotrue.providers.builtin.Email
+import io.github.jan.supabase.gotrue.auth
+import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.postgrest.from
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -66,7 +68,7 @@ object MarketplaceBackend {
         isService: Boolean,
         priceLabel: String,
         location: String
-    ) {
+    ): String {
         val userId = currentUserId() ?: error("Sign in before publishing a listing.")
         val numericPrice = Regex("\\d+(?:\\.\\d{1,2})?")
             .find(priceLabel.replace(",", ""))
