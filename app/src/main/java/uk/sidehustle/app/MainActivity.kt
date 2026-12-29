@@ -2,10 +2,17 @@ package uk.sidehustle.app
 
 import android.os.Bundle
 import android.content.Intent
+import android.Manifest
+import android.content.Context
+import android.location.Geocoder
+import android.location.LocationManager
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
 import coil.compose.AsyncImage
 import androidx.compose.foundation.layout.*
@@ -72,6 +79,19 @@ private fun MarketplaceApp() {
     var email by remember { mutableStateOf("") }
     var signedIn by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var locationLabel by remember { mutableStateOf("Location not set") }
+    val context = LocalContext.current
+    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
+            locationLabel = readApproximateArea(context) ?: "Location available · nearby feed is being prepared"
+        } else message = "Location permission was declined. You can still browse the marketplace."
+    }
+    val locateUser = {
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (fine || coarse) locationLabel = readApproximateArea(context) ?: "Location unavailable · turn on device location"
+        else locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+    }
 
     MaterialTheme(colorScheme = lightColorScheme(primary = Lime, onPrimary = Color.White, background = Ink, surface = Panel, onSurface = MainText, onBackground = MainText, secondary = Color(0xFF47745A))) {
         Scaffold(
@@ -112,7 +132,7 @@ private fun MarketplaceApp() {
                     checkoutListing != null -> CheckoutScreen(checkoutListing!!, { checkoutListing = null }, { method -> message = "$method checkout selected. Secure payment provider connection is not enabled yet."; checkoutListing = null })
                     selected != null -> ListingDetail(selected!!, selected!!.title in saved, { saved = if (selected!!.title in saved) saved - selected!!.title else saved + selected!!.title }, { message = "Messaging will be available when online accounts are connected." }, { checkoutListing = selected }, { selected = null })
                     else -> when (tab) {
-                        0 -> HomeScreen(listings, query, { query = it }, { selected = it }, { tab = 1 }, { showPost = true })
+                        0 -> HomeScreen(listings, query, { query = it }, { selected = it }, { tab = 1 }, { showPost = true }, locationLabel, locateUser)
                         1 -> ExploreScreen(listings, query, { query = it }, category, { category = it }, { selected = it })
                         2 -> PostListingScreen(onCancel = { tab = 0 }, onPublish = { title, cat, price, location, desc, service, imageUris ->
                             listings = listOf(Listing(title, cat, price, location, if (signedIn) name else "Your profile", desc, service, imageUris = imageUris)) + listings
@@ -143,7 +163,7 @@ private fun MarketplaceApp() {
 }
 
 @Composable
-private fun HomeScreen(listings: List<Listing>, query: String, onQuery: (String) -> Unit, onOpen: (Listing) -> Unit, onExplore: () -> Unit, onSell: () -> Unit) {
+private fun HomeScreen(listings: List<Listing>, query: String, onQuery: (String) -> Unit, onOpen: (Listing) -> Unit, onExplore: () -> Unit, onSell: () -> Unit, locationLabel: String, onLocate: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         item {
             Text("Buy, sell, trade & earn.", fontSize = 27.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp)
@@ -436,4 +456,20 @@ private fun ProfileRow(title: String, subtitle: String, icon: androidx.compose.u
             Icon(Icons.Default.ChevronRight, null, tint = Muted)
         }
     }
+}
+
+
+@Suppress("MissingPermission")
+private fun readApproximateArea(context: Context): String? {
+    val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    val providers = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+    val location = providers.firstNotNullOfOrNull { provider ->
+        try { manager.getLastKnownLocation(provider) } catch (_: SecurityException) { null } catch (_: Exception) { null }
+    } ?: return null
+    return try {
+        val geocoder = Geocoder(context)
+        @Suppress("DEPRECATION")
+        val address = geocoder.getFromLocation(location.latitude, location.longitude, 1)?.firstOrNull()
+        address?.locality ?: address?.subAdminArea ?: address?.adminArea ?: "Location found"
+    } catch (_: Exception) { "Location found" }
 }
