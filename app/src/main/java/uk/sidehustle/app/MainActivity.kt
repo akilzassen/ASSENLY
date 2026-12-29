@@ -1,12 +1,16 @@
 package uk.sidehustle.app
 
 import android.os.Bundle
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import coil.compose.AsyncImage
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,7 +36,8 @@ private data class Listing(
     val title: String, val category: String, val price: String,
     val location: String, val seller: String, val description: String,
     val service: Boolean = false,
-    val imageUrl: String = ""
+    val imageUrl: String = "",
+    val imageUris: List<String> = emptyList()
 )
 
 private val starterListings = listOf(
@@ -95,8 +100,8 @@ private fun MarketplaceApp() {
                 }
 
                 when {
-                    showPost -> PostListingScreen(onCancel = { showPost = false }, onPublish = { title, cat, price, location, desc, service ->
-                        listings = listOf(Listing(title, cat, price, location, if (signedIn) name else "Your profile", desc, service)) + listings
+                    showPost -> PostListingScreen(onCancel = { showPost = false }, onPublish = { title, cat, price, location, desc, service, imageUris ->
+                        listings = listOf(Listing(title, cat, price, location, if (signedIn) name else "Your profile", desc, service, imageUris = imageUris)) + listings
                         showPost = false
                         tab = 1
                         message = "Your listing has been added to this device preview."
@@ -106,8 +111,8 @@ private fun MarketplaceApp() {
                     else -> when (tab) {
                         0 -> HomeScreen(listings, query, { query = it }, { selected = it }, { tab = 1 }, { showPost = true })
                         1 -> ExploreScreen(listings, query, { query = it }, category, { category = it }, { selected = it })
-                        2 -> PostListingScreen(onCancel = { tab = 0 }, onPublish = { title, cat, price, location, desc, service ->
-                            listings = listOf(Listing(title, cat, price, location, if (signedIn) name else "Your profile", desc, service)) + listings
+                        2 -> PostListingScreen(onCancel = { tab = 0 }, onPublish = { title, cat, price, location, desc, service, imageUris ->
+                            listings = listOf(Listing(title, cat, price, location, if (signedIn) name else "Your profile", desc, service, imageUris = imageUris)) + listings
                             tab = 1
                             message = "Your listing has been added to this device preview."
                         })
@@ -186,7 +191,7 @@ private fun ListingCard(listing: Listing, onOpen: (Listing) -> Unit) {
     Surface(color = Panel, shape = RoundedCornerShape(18.dp), shadowElevation = 2.dp, modifier = Modifier.fillMaxWidth().clickable { onOpen(listing) }) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(color = SoftPanel, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(96.dp)) {
-                if (listing.imageUrl.isNotBlank()) AsyncImage(model = listing.imageUrl, contentDescription = listing.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Box(contentAlignment = Alignment.Center) { Icon(if (listing.service) Icons.Default.Handyman else Icons.Default.Inventory2, null, tint = Lime, modifier = Modifier.size(34.dp)) }
+                if (listing.imageUris.firstOrNull() != null || listing.imageUrl.isNotBlank()) AsyncImage(model = listing.imageUris.firstOrNull() ?: listing.imageUrl, contentDescription = listing.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Box(contentAlignment = Alignment.Center) { Icon(if (listing.service) Icons.Default.Handyman else Icons.Default.Inventory2, null, tint = Lime, modifier = Modifier.size(34.dp)) }
             }
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(if (listing.service) "SERVICE" else listing.category.uppercase(), color = Lime, fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -204,8 +209,9 @@ private fun ListingDetail(listing: Listing, saved: Boolean, onSave: () -> Unit, 
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         Text("‹  Back", color = Lime, modifier = Modifier.clickable { onBack() }.padding(vertical = 10.dp))
         Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().height(220.dp)) {
-            if (listing.imageUrl.isNotBlank()) AsyncImage(model = listing.imageUrl, contentDescription = listing.title, modifier = Modifier.fillMaxSize()) else Box(contentAlignment = Alignment.Center) { Icon(if (listing.service) Icons.Default.Handyman else Icons.Default.Inventory2, null, tint = Lime, modifier = Modifier.size(70.dp)) }
+            if (listing.imageUris.firstOrNull() != null || listing.imageUrl.isNotBlank()) AsyncImage(model = listing.imageUris.firstOrNull() ?: listing.imageUrl, contentDescription = listing.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Box(contentAlignment = Alignment.Center) { Icon(if (listing.service) Icons.Default.Handyman else Icons.Default.Inventory2, null, tint = Lime, modifier = Modifier.size(70.dp)) }
         }
+        if (listing.imageUris.size > 1) Text("${listing.imageUris.size} photos uploaded", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
         Text(listing.title, fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
         Text(listing.price, color = Lime, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text(listing.location, color = Muted, modifier = Modifier.padding(top = 4.dp))
@@ -223,13 +229,17 @@ private fun ListingDetail(listing: Listing, saved: Boolean, onSave: () -> Unit, 
 }
 
 @Composable
-private fun PostListingScreen(onCancel: () -> Unit, onPublish: (String, String, String, String, String, Boolean) -> Unit) {
+private fun PostListingScreen(onCancel: () -> Unit, onPublish: (String, String, String, String, String, Boolean, List<String>) -> Unit) {
     var title by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Electronics") }
     var service by remember { mutableStateOf(false) }
+    var selectedPhotos by remember { mutableStateOf<List<String>>(emptyList()) }
+    val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 8)
+    ) { uris -> selectedPhotos = uris.map { it.toString() } }
     LazyColumn(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         item {
             Text("Create a listing", fontSize = 26.sp, fontWeight = FontWeight.Bold)
@@ -254,10 +264,32 @@ private fun PostListingScreen(onCancel: () -> Unit, onPublish: (String, String, 
             OutlinedTextField(price, { price = it }, Modifier.fillMaxWidth(), placeholder = { Text(if (service) "e.g. From £25 or £20/hour" else "e.g. £50 or Open to offers") })
             Text("LOCATION", color = Muted, fontSize = 10.sp)
             OutlinedTextField(location, { location = it }, Modifier.fillMaxWidth(), placeholder = { Text("Town or postcode area") })
+            Text("PHOTOS", color = Muted, fontSize = 10.sp)
+            Text("Add up to 8 clear photos of your item, work or service.", color = Muted, fontSize = 11.sp)
+            OutlinedButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (selectedPhotos.isEmpty()) "Choose photos from your phone" else "Add / replace photos (${selectedPhotos.size}/8)")
+            }
+            if (selectedPhotos.isNotEmpty()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+                    items(selectedPhotos) { photo ->
+                        Surface(shape = RoundedCornerShape(12.dp), color = SoftPanel, modifier = Modifier.size(88.dp).clickable { selectedPhotos = selectedPhotos - photo }) {
+                            Box {
+                                AsyncImage(model = photo, contentDescription = "Selected listing photo", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                Surface(color = Color.Black.copy(alpha = 0.65f), shape = RoundedCornerShape(20.dp), modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(22.dp).clickable { selectedPhotos = selectedPhotos - photo }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Remove photo", tint = Color.White, modifier = Modifier.padding(4.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+                Text("Tap a photo’s × to remove it.", color = Muted, fontSize = 10.sp)
+            }
             Text("DESCRIPTION", color = Muted, fontSize = 10.sp)
             OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth().height(120.dp), placeholder = { Text("Describe condition, details, availability or what is included…") })
-            Text("Photo uploads, online publishing and buyer contact need the shared marketplace service to be connected.", color = Muted, fontSize = 11.sp)
-            Button(onClick = { if (title.isNotBlank() && price.isNotBlank() && location.isNotBlank()) onPublish(title, category, price, location, description, service) }, enabled = title.isNotBlank() && price.isNotBlank() && location.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Preview listing") }
+            Text("Photos are currently attached to this device preview. Shared online photo storage will be connected before public launch.", color = Muted, fontSize = 11.sp)
+            Button(onClick = { if (title.isNotBlank() && price.isNotBlank() && location.isNotBlank()) onPublish(title, category, price, location, description, service, selectedPhotos) }, enabled = title.isNotBlank() && price.isNotBlank() && location.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Preview listing") }
             TextButton(onClick = onCancel) { Text("Cancel") }
         }
     }
