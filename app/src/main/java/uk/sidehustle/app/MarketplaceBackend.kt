@@ -75,6 +75,7 @@ object MarketplaceBackend {
             ?.multiply(java.math.BigDecimal(100))
             ?.toInt()
         val record = ListingRecord(
+            id = UUID.randomUUID().toString(),
             sellerId = userId,
             title = title.trim(),
             description = description.trim(),
@@ -85,6 +86,22 @@ object MarketplaceBackend {
             locationName = location.trim()
         )
         client.from("listings").insert(record)
+        return record.id!!
+    }
+
+    @Serializable
+    data class ListingImageRecord(
+        @SerialName("listing_id") val listingId: String,
+        @SerialName("owner_id") val ownerId: String,
+        @SerialName("storage_path") val storagePath: String,
+        @SerialName("sort_order") val sortOrder: Int
+    )
+
+    suspend fun attachListingPhoto(listingId: String, storagePath: String, sortOrder: Int) {
+        val userId = currentUserId() ?: error("Sign in before attaching photos.")
+        client.from("listing_images").insert(
+            ListingImageRecord(listingId, userId, storagePath, sortOrder)
+        )
     }
 
     suspend fun uploadListingPhoto(context: Context, listingId: String, uri: Uri): String {
