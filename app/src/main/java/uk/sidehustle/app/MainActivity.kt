@@ -16,14 +16,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Ink = Color(0xFF0B1714)
-private val Panel = Color(0xFF14231E)
-private val Lime = Color(0xFFA3F56B)
-private val Muted = Color(0xFF9BAAA2)
+private val Ink = Color(0xFFF5F7F5)
+private val Panel = Color(0xFFFFFFFF)
+private val Lime = Color(0xFF218653)
+private val Muted = Color(0xFF68766E)
+private val MainText = Color(0xFF17231D)
+private val SoftPanel = Color(0xFFF0F4F1)
 
 private data class Listing(
     val title: String, val category: String, val price: String,
@@ -34,7 +37,7 @@ private data class Listing(
 
 private val starterListings = listOf(
     Listing("Apple iPhone 13 · 128GB", "Electronics", "£245", "Enfield, London", "MobileHub", "Good condition, fully working and ready for collection.", imageUrl = "https://images.unsplash.com/photo-1592750475338-74b7b21085ab?w=900"),
-    Listing("IKEA desk and chair set", "Home & Garden", "£55", "Waltham Cross", "Sam R.", "Desk and chair bundle. Collection preferred.", imageUrl = "https://images.unsplash.com/photo-151.office-desk?w=900"),
+    Listing("IKEA desk and chair set", "Home & Garden", "£55", "Waltham Cross", "Sam R.", "Desk and chair bundle. Collection preferred.", imageUrl = "https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?w=900"),
     Listing("PlayStation 5 controller", "Gaming", "£32", "Edmonton, London", "Jay", "Official wireless controller, tested and working.", imageUrl = "https://images.unsplash.com/photo-1606144042614-b2417e99c4e3?w=900"),
     Listing("Flat-pack furniture assembly", "Home services", "From £25", "North London", "FixRight Services", "Reliable furniture assembly. Message with the item and area.", true, "https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=900"),
     Listing("Garden tidy-up and lawn care", "Garden services", "From £30", "Enfield", "GreenHands", "One-off garden tidy-ups and regular maintenance.", true, "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=900"),
@@ -63,11 +66,11 @@ private fun MarketplaceApp() {
     var signedIn by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
 
-    MaterialTheme(colorScheme = darkColorScheme(primary = Lime, background = Ink, surface = Panel, onSurface = Color.White, onBackground = Color.White)) {
+    MaterialTheme(colorScheme = lightColorScheme(primary = Lime, onPrimary = Color.White, background = Ink, surface = Panel, onSurface = MainText, onBackground = MainText, secondary = Color(0xFF47745A))) {
         Scaffold(
             containerColor = Ink,
             bottomBar = {
-                NavigationBar(containerColor = Panel) {
+                NavigationBar(containerColor = Panel, tonalElevation = 8.dp) {
                     val labels = listOf("Home", "Explore", "Sell", "Inbox", "Saved", "Account")
                     val icons = listOf(Icons.Default.Home, Icons.Default.Search, Icons.Default.AddBox, Icons.Default.ChatBubbleOutline, Icons.Default.Bookmark, Icons.Default.Person)
                     labels.forEachIndexed { i, label ->
@@ -76,7 +79,7 @@ private fun MarketplaceApp() {
                             onClick = { tab = i; selected = null },
                             icon = { Icon(icons[i], contentDescription = label) },
                             label = { Text(label, fontSize = 10.sp) },
-                            colors = NavigationBarItemDefaults.colors(selectedIconColor = Ink, selectedTextColor = Lime, indicatorColor = Lime, unselectedIconColor = Muted, unselectedTextColor = Muted)
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Lime, indicatorColor = Lime, unselectedIconColor = Muted, unselectedTextColor = Muted)
                         )
                     }
                 }
@@ -86,7 +89,7 @@ private fun MarketplaceApp() {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("SIDEHUSTLE UK", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
-                        Text("Marketplace", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        Text("Marketplace", color = MainText, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     }
                     IconButton(onClick = { tab = 4 }) { Icon(Icons.Default.AccountCircle, contentDescription = "Account", tint = Lime) }
                 }
@@ -180,10 +183,10 @@ private fun ExploreScreen(listings: List<Listing>, query: String, onQuery: (Stri
 
 @Composable
 private fun ListingCard(listing: Listing, onOpen: (Listing) -> Unit) {
-    Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().clickable { onOpen(listing) }) {
+    Surface(color = Panel, shape = RoundedCornerShape(18.dp), shadowElevation = 2.dp, modifier = Modifier.fillMaxWidth().clickable { onOpen(listing) }) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(color = Color(0xFF263A31), shape = RoundedCornerShape(12.dp), modifier = Modifier.size(96.dp)) {
-                if (listing.imageUrl.isNotBlank()) AsyncImage(model = listing.imageUrl, contentDescription = listing.title, modifier = Modifier.fillMaxSize()) else Box(contentAlignment = Alignment.Center) { Icon(if (listing.service) Icons.Default.Handyman else Icons.Default.Inventory2, null, tint = Lime, modifier = Modifier.size(34.dp)) }
+            Surface(color = SoftPanel, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(96.dp)) {
+                if (listing.imageUrl.isNotBlank()) AsyncImage(model = listing.imageUrl, contentDescription = listing.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Box(contentAlignment = Alignment.Center) { Icon(if (listing.service) Icons.Default.Handyman else Icons.Default.Inventory2, null, tint = Lime, modifier = Modifier.size(34.dp)) }
             }
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(if (listing.service) "SERVICE" else listing.category.uppercase(), color = Lime, fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -288,7 +291,7 @@ private fun InboxScreen() {
 private fun ProfileScreen(signedIn: Boolean, name: String, email: String, savedCount: Int, listingCount: Int, onAccount: () -> Unit, onListings: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Text("Your account", fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+        Surface(color = Panel, shape = RoundedCornerShape(20.dp), shadowElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp)) {
                 Icon(Icons.Default.AccountCircle, null, tint = Lime, modifier = Modifier.size(48.dp))
                 Text(if (signedIn) name.ifBlank { "Your profile" } else "Welcome to SIDEHUSTLE UK", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
@@ -319,7 +322,7 @@ private fun AccountScreen(name: String, onName: (String) -> Unit, email: String,
 
 @Composable
 private fun ActionTile(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, onClick: () -> Unit) {
-    Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = modifier.clickable { onClick() }) {
+    Surface(color = Panel, shape = RoundedCornerShape(16.dp), shadowElevation = 2.dp, modifier = modifier.clickable { onClick() }) {
         Column(Modifier.padding(vertical = 14.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, null, tint = Lime, modifier = Modifier.size(24.dp))
             Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
@@ -342,7 +345,7 @@ private fun SectionHeading(title: String, action: String, onClick: () -> Unit) {
 
 @Composable
 private fun ProfileRow(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Surface(color = Panel, shape = RoundedCornerShape(13.dp), modifier = Modifier.fillMaxWidth().clickable { onClick() }) {
+    Surface(color = Panel, shape = RoundedCornerShape(16.dp), shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth().clickable { onClick() }) {
         Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = Lime)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
