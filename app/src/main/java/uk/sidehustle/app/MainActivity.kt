@@ -65,6 +65,7 @@ private fun MarketplaceApp() {
     var listings by remember { mutableStateOf(starterListings) }
     var saved by remember { mutableStateOf(setOf<String>()) }
     var selected by remember { mutableStateOf<Listing?>(null) }
+    var checkoutListing by remember { mutableStateOf<Listing?>(null) }
     var showPost by remember { mutableStateOf(false) }
     var showAccount by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
@@ -108,7 +109,8 @@ private fun MarketplaceApp() {
                         message = "Your listing has been added to this device preview."
                     })
                     showAccount -> AccountScreen(name, { name = it }, email, { email = it }, { signedIn = true; showAccount = false; message = "Profile preview created on this device." }, { showAccount = false })
-                    selected != null -> ListingDetail(selected!!, selected!!.title in saved, { saved = if (selected!!.title in saved) saved - selected!!.title else saved + selected!!.title }, { message = "Messaging will be available when online accounts are connected." }, { selected = null })
+                    checkoutListing != null -> CheckoutScreen(checkoutListing!!, { checkoutListing = null }, { method -> message = "$method checkout selected. Secure payment provider connection is not enabled yet."; checkoutListing = null })
+                    selected != null -> ListingDetail(selected!!, selected!!.title in saved, { saved = if (selected!!.title in saved) saved - selected!!.title else saved + selected!!.title }, { message = "Messaging will be available when online accounts are connected." }, { checkoutListing = selected }, { selected = null })
                     else -> when (tab) {
                         0 -> HomeScreen(listings, query, { query = it }, { selected = it }, { tab = 1 }, { showPost = true })
                         1 -> ExploreScreen(listings, query, { query = it }, category, { category = it }, { selected = it })
@@ -214,7 +216,7 @@ private fun ListingCard(listing: Listing, onOpen: (Listing) -> Unit) {
 }
 
 @Composable
-private fun ListingDetail(listing: Listing, saved: Boolean, onSave: () -> Unit, onMessage: () -> Unit, onBack: () -> Unit) {
+private fun ListingDetail(listing: Listing, saved: Boolean, onSave: () -> Unit, onMessage: () -> Unit, onBuy: () -> Unit, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         Text("‹  Back", color = Lime, modifier = Modifier.clickable { onBack() }.padding(vertical = 10.dp))
         Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().height(220.dp)) {
@@ -233,7 +235,45 @@ private fun ListingDetail(listing: Listing, saved: Boolean, onSave: () -> Unit, 
             OutlinedButton(onClick = onSave, modifier = Modifier.weight(1f)) { Icon(if (saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, null); Spacer(Modifier.width(5.dp)); Text(if (saved) "Saved" else "Save") }
             Button(onClick = onMessage, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Chat, null); Spacer(Modifier.width(5.dp)); Text("Message") }
         }
-        Text("Always meet safely, inspect items and agree terms before paying.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 18.dp))
+        Button(onClick = onBuy, modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) { Icon(Icons.Default.Lock, null); Spacer(Modifier.width(8.dp)); Text("Buy now") }
+        Text("Secure checkout options: PayPal or debit / credit card.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+
+@Composable
+private fun CheckoutScreen(listing: Listing, onBack: () -> Unit, onContinue: (String) -> Unit) {
+    var method by remember { mutableStateOf("PayPal") }
+    LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        item {
+            Text("Checkout", fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text("Review your purchase and choose how to pay.", color = Muted)
+            Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(15.dp)) {
+                    Text(listing.title, fontWeight = FontWeight.Bold)
+                    Text(listing.price, color = Lime, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(listing.location, color = Muted, fontSize = 12.sp)
+                }
+            }
+            Text("PAYMENT METHOD", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().clickable { method = "PayPal" }) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.AccountBalanceWallet, null, tint = Lime)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) { Text("PayPal", fontWeight = FontWeight.Bold); Text("Pay using your PayPal account", color = Muted, fontSize = 11.sp) }
+                    RadioButton(selected = method == "PayPal", onClick = { method = "PayPal" })
+                }
+            }
+            Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().clickable { method = "Card" }) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.CreditCard, null, tint = Lime)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) { Text("Debit or credit card", fontWeight = FontWeight.Bold); Text("Visa, Mastercard and supported cards", color = Muted, fontSize = 11.sp) }
+                    RadioButton(selected = method == "Card", onClick = { method = "Card" })
+                }
+            }
+            Button(onClick = { onContinue(method) }, modifier = Modifier.fillMaxWidth()) { Text("Continue with $method") }
+            Text("Payment provider checkout is not connected yet. No money will be taken from this screen.", color = Muted, fontSize = 11.sp)
+            TextButton(onClick = onBack) { Text("Back to listing") }
+        }
     }
 }
 
