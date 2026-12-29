@@ -6,7 +6,6 @@ create extension if not exists pgcrypto;
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null default '',
-  phone text,
   avatar_url text,
   bio text not null default '',
   town text,
@@ -14,6 +13,12 @@ create table if not exists public.profiles (
   account_type text not null default 'personal' check (account_type in ('personal','business')),
   phone_verified boolean not null default false,
   created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.profile_private (
+  id uuid primary key references public.profiles(id) on delete cascade,
+  phone text,
   updated_at timestamptz not null default now()
 );
 
@@ -131,8 +136,11 @@ create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public
 as $$
 begin
-  insert into public.profiles (id, display_name, phone)
-  values (new.id, coalesce(new.raw_user_meta_data->>'display_name',''), new.phone)
+  insert into public.profiles (id, display_name)
+  values (new.id, coalesce(new.raw_user_meta_data->>'display_name',''))
+  on conflict (id) do nothing;
+  insert into public.profile_private (id, phone)
+  values (new.id, new.phone)
   on conflict (id) do nothing;
   return new;
 end;
@@ -144,6 +152,7 @@ for each row execute procedure public.handle_new_user();
 
 -- Row-level security
 alter table public.profiles enable row level security;
+alter table public.profile_private enable row level security;
 alter table public.listings enable row level security;
 alter table public.listing_images enable row level security;
 alter table public.favourites enable row level security;
@@ -158,6 +167,9 @@ alter table public.notifications enable row level security;
 create policy "Profiles are publicly readable" on public.profiles for select using (true);
 create policy "Users create own profile" on public.profiles for insert with check (auth.uid() = id);
 create policy "Users update own profile" on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id);
+create policy "Users read own private profile" on public.profile_private for select using (auth.uid() = id);
+create policy "Users insert own private profile" on public.profile_private for insert with check (auth.uid() = id);
+create policy "Users update own private profile" on public.profile_private for update using (auth.uid() = id) with check (auth.uid() = id);
 
 create policy "Active listings are public; sellers see own" on public.listings for select
 using (status = 'active' or seller_id = auth.uid());
