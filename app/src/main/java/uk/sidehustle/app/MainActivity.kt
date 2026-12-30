@@ -66,6 +66,7 @@ import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -181,23 +182,32 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
     var showNotifications by remember { mutableStateOf(false) }
 
     suspend fun refreshRemoteListings() {
-        val remote = MarketplaceBackend.loadActiveListings()
-        listings = remote.map { row ->
-            val photoUrls = row.id?.let { MarketplaceBackend.loadListingImageUrls(it) }.orEmpty()
-            Listing(row.title, row.category, row.priceLabel, row.locationName,
-                "SIDEHUSTLE seller", row.description, row.listingType == "service",
-                imageUris = photoUrls, id = row.id, isTrade = row.listingType == "swap", sellerId = row.sellerId)
+        withTimeout(25000) {
+            val remote = MarketplaceBackend.loadActiveListings()
+            val photosByListing = try {
+                MarketplaceBackend.loadListingImageUrls(remote.mapNotNull { it.id })
+            } catch (_: Exception) {
+                emptyMap()
+            }
+            listings = remote.map { row ->
+                val photoUrls = photosByListing[row.id].orEmpty()
+                Listing(row.title, row.category, row.priceLabel, row.locationName,
+                    "SIDEHUSTLE seller", row.description, row.listingType == "service",
+                    imageUris = photoUrls, id = row.id, isTrade = row.listingType == "swap", sellerId = row.sellerId)
+            }
         }
     }
 
     suspend fun refreshAccountData() {
-        currentUserId = MarketplaceBackend.currentUserId()
-        saved = MarketplaceBackend.loadFavouriteIds()
-        conversations = MarketplaceBackend.loadConversations()
-        tradeOffers = MarketplaceBackend.loadTradeOffers()
-        serviceBookings = MarketplaceBackend.loadServiceBookings()
-        orders = MarketplaceBackend.loadMyOrders()
-        notifications = MarketplaceBackend.loadNotifications()
+        withTimeout(30000) {
+            currentUserId = MarketplaceBackend.currentUserId()
+            saved = MarketplaceBackend.loadFavouriteIds()
+            conversations = MarketplaceBackend.loadConversations()
+            tradeOffers = MarketplaceBackend.loadTradeOffers()
+            serviceBookings = MarketplaceBackend.loadServiceBookings()
+            orders = MarketplaceBackend.loadMyOrders()
+            notifications = MarketplaceBackend.loadNotifications()
+        }
     }
     LaunchedEffect(authVerified, passwordRecovery) {
         if (passwordRecovery) {
@@ -432,18 +442,30 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
                             scope.launch {
                                 try {
                                     val id = MarketplaceBackend.publishListing(title, desc, cat, service, price, location, trade)
+                                    var mapPinSaved = true
                                     if (showApproximateOnMap) {
                                         val coords = currentCoordinates
-                                        if (coords != null) MarketplaceBackend.savePrivateListingLocation(id, coords.first, coords.second)
+                                        if (coords != null) {
+                                            try { MarketplaceBackend.savePrivateListingLocation(id, coords.first, coords.second) }
+                                            catch (_: Exception) { mapPinSaved = false }
+                                        }
                                     }
+                                    var photoFailures = 0
                                     imageUris.forEachIndexed { index, uri ->
-                                        val path = MarketplaceBackend.uploadListingPhoto(context, id, android.net.Uri.parse(uri))
-                                        MarketplaceBackend.attachListingPhoto(id, path, index)
+                                        try {
+                                            val path = MarketplaceBackend.uploadListingPhoto(context, id, android.net.Uri.parse(uri))
+                                            MarketplaceBackend.attachListingPhoto(id, path, index)
+                                        } catch (_: Exception) { photoFailures++ }
                                     }
                                     listings = listOf(Listing(title, cat, price, location, name, desc, service, imageUris = imageUris, id = id, isTrade = trade)) + listings
                                     showPost = false
                                     tab = 1
-                                    message = if (showApproximateOnMap && currentCoordinates == null) "Listing published. Use your location in Explore first, then edit the listing location to add its map pin." else "Listing published to the shared marketplace."
+                                    message = when {
+                                        photoFailures > 0 -> "Your listing is live, but $photoFailures photo(s) could not be uploaded. You can edit the listing and add them again."
+                                        !mapPinSaved -> "Your listing is live, but its approximate map pin could not be saved."
+                                        showApproximateOnMap && currentCoordinates == null -> "Your listing is live. Add your approximate map area later from the listing."
+                                        else -> "Your listing has been published to the shared marketplace."
+                                    }
                                 } catch (e: Exception) {
                                     message = "Could not publish listing: ${e.message ?: "please try again"}"
                                 } finally { authBusy = false }
