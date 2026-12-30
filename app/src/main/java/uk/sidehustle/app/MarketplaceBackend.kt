@@ -10,6 +10,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.util.UUID
 
 /**
@@ -36,7 +39,7 @@ object MarketplaceBackend {
     )
 
     suspend fun createAccount(displayName: String, email: String, password: String) {
-        client.auth.signUpWith(Email) {
+        client.auth.signUpWith(Email, redirectUrl = "sidehustleuk://auth-callback") {
             this.email = email.trim()
             this.password = password
             data = buildJsonObject { put("display_name", displayName.trim()) }
@@ -59,6 +62,7 @@ object MarketplaceBackend {
     suspend fun loadActiveListings(): List<ListingRecord> =
         client.from("listings").select {
             filter { eq("status", "active") }
+            limit(50)
         }.decodeList()
 
     suspend fun publishListing(
@@ -108,8 +112,21 @@ object MarketplaceBackend {
 
     suspend fun uploadListingPhoto(context: Context, listingId: String, uri: Uri): String {
         val userId = currentUserId() ?: error("Sign in before uploading photos.")
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: error("Could not read the selected photo.")
+        val bytes = withContext(Dispatchers.IO) {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(64 * 1024)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= 10 * 1024 * 1024) { "Each photo must be 10 MB or smaller." }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            } ?: error("Could not read the selected photo.")
+        }
         require(bytes.size <= 10 * 1024 * 1024) { "Each photo must be 10 MB or smaller." }
         val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
         require(mime in setOf("image/jpeg", "image/png", "image/webp")) {
