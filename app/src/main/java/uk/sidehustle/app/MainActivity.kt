@@ -418,7 +418,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                                     finally { authBusy = false }
                                 }
                             }
-                        }})
+                        })
                         3 -> InboxScreen()
                         4 -> SavedScreen(listings.filter { it.title in saved }, { selected = it })
                         else -> ProfileScreen(signedIn, name, email, saved.size, listings.count { it.seller == name }, { showAccount = true }, { tab = 1; category = "All" }, {
