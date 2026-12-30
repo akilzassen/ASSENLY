@@ -116,7 +116,6 @@ object MarketplaceBackend {
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
                 setRequestProperty("Authorization", "Bearer $accessToken")
-                setRequestProperty("Prefer", "return=minimal")
             }
             try {
                 connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
