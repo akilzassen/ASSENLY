@@ -479,7 +479,22 @@ private fun HomeScreen(listings: List<Listing>, query: String, onQuery: (String)
 }
 
 @Composable
-private fun ExploreScreen(listings: List<Listing>, query: String, onQuery: (String) -> Unit, category: String, onCategory: (String) -> Unit, onOpen: (Listing) -> Unit) {
+private fun ExploreScreen(
+    listings: List<Listing>,
+    query: String,
+    onQuery: (String) -> Unit,
+    category: String,
+    onCategory: (String) -> Unit,
+    onOpen: (Listing) -> Unit,
+    showMap: Boolean,
+    onToggleMap: (Boolean) -> Unit,
+    locationLabel: String,
+    pins: List<MarketplaceBackend.NearbyMapPin>,
+    currentCoordinates: Pair<Double, Double>?,
+    hasLocationPermission: Boolean,
+    onRequestLocation: () -> Unit,
+    onPinSelected: (String) -> Unit
+) {
     val categories = listOf("All", "Buy & Sell", "Trading", "Services", "Electronics", "Home & Garden", "Gaming", "Tutoring", "Fashion", "Vehicles")
     val filtered = listings.filter {
         (category == "All" || (category == "Trading" && it.isTrade) || (category == "Services" && it.service) || (category == "Buy & Sell" && !it.service && !it.isTrade) || it.category.contains(category, true)) &&
@@ -489,6 +504,23 @@ private fun ExploreScreen(listings: List<Listing>, query: String, onQuery: (Stri
         item {
             Text("Explore marketplace", fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Text("Items, local services and side hustles.", color = Muted, modifier = Modifier.padding(bottom = 8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(selected = showMap, onClick = { onToggleMap(true) }, label = { Text("Map") }, leadingIcon = { Icon(Icons.Default.Map, null) })
+                FilterChip(selected = !showMap, onClick = { onToggleMap(false) }, label = { Text("List") }, leadingIcon = { Icon(Icons.Default.ViewList, null) })
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onRequestLocation) { Icon(Icons.Default.MyLocation, null); Spacer(Modifier.width(4.dp)); Text("Near me") }
+            }
+            Text(locationLabel, color = Muted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
+            if (showMap) {
+                NearbyListingsMap(
+                    pins = pins,
+                    listings = listings,
+                    currentCoordinates = currentCoordinates,
+                    hasLocationPermission = hasLocationPermission,
+                    onPinSelected = onPinSelected,
+                    onRequestLocation = onRequestLocation
+                )
+            }
             OutlinedTextField(query, onQuery, Modifier.fillMaxWidth(), placeholder = { Text("What are you looking for?") }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true)
         }
         item {
@@ -502,6 +534,68 @@ private fun ExploreScreen(listings: List<Listing>, query: String, onQuery: (Stri
         }
         items(filtered) { ListingCard(it, onOpen) }
         if (filtered.isEmpty()) item { Text("No matches yet. Try another search or category.", color = Muted, modifier = Modifier.padding(20.dp)) }
+    }
+}
+
+@Composable
+private fun NearbyListingsMap(
+    pins: List<MarketplaceBackend.NearbyMapPin>,
+    listings: List<Listing>,
+    currentCoordinates: Pair<Double, Double>?,
+    hasLocationPermission: Boolean,
+    onPinSelected: (String) -> Unit,
+    onRequestLocation: () -> Unit
+) {
+    if (BuildConfig.MAPS_API_KEY == "YOUR_GOOGLE_MAPS_API_KEY" || BuildConfig.MAPS_API_KEY.isBlank()) {
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.Map, null, tint = Lime, modifier = Modifier.size(32.dp))
+                Text("Google Maps is connected to the app code", fontWeight = FontWeight.Bold)
+                Text("The map needs your restricted Google Maps API key before it can display. Add it to the GitHub Actions secret GOOGLE_MAPS_API_KEY.", color = Muted, fontSize = 12.sp)
+            }
+        }
+        return
+    }
+    val fallback = LatLng(51.5072, -0.1276)
+    val center = currentCoordinates?.let { LatLng(it.first, it.second) } ?: fallback
+    val cameraPositionState = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(center, if (currentCoordinates == null) 10f else 12f)
+    }
+    LaunchedEffect(currentCoordinates) {
+        if (currentCoordinates != null) {
+            cameraPositionState.position = CameraPosition.fromLatLngZoom(center, 12f)
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        GoogleMap(
+            modifier = Modifier.fillMaxWidth().height(330.dp),
+            cameraPositionState = cameraPositionState,
+            properties = MapProperties(isMyLocationEnabled = hasLocationPermission),
+            uiSettings = MapUiSettings(myLocationButtonEnabled = false, zoomControlsEnabled = true)
+        ) {
+            pins.forEach { pin ->
+                Marker(
+                    state = MarkerState(position = LatLng(pin.latitude, pin.longitude)),
+                    title = "Approximate listing area",
+                    snippet = "About ${String.format("%.1f", pin.approximateDistanceMiles)} miles away",
+                    onClick = {
+                        onPinSelected(pin.listingId)
+                        true
+                    }
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("${pins.size} nearby map pins · locations are blurred for privacy", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+            TextButton(onClick = onRequestLocation) { Icon(Icons.Default.MyLocation, null); Text("Re-centre") }
+        }
+        if (pins.isEmpty()) {
+            Text(
+                if (currentCoordinates == null) "Allow location access to find listings near you." else "No location-enabled listings found nearby yet.",
+                color = Muted,
+                fontSize = 11.sp
+            )
+        }
     }
 }
 
