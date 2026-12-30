@@ -638,7 +638,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                         })
                         3 -> InboxScreen(conversations, listings, onOpen = { activeConversationId = it })
                         4 -> SavedScreen(listings.filter { (it.id ?: it.title) in saved }, { selected = it })
-                        else -> ProfileScreen(signedIn, name, email, saved.size, listings.count { it.seller == name }, { showAccount = true }, { tab = 1; category = "All" }, {
+                        else -> ProfileScreen(signedIn, name, email, saved.size, listings.count { it.seller == name }, { showAccount = true }, { tab = 1; category = "All" }, { tab = 4 }, {
                             if (!signedIn) { showAccount = true; message = "Sign in before connecting your seller account." }
                             else {
                                 authBusy = true
@@ -1219,7 +1219,7 @@ private fun ActivityScreen(
 }
 
 @Composable
-private fun ProfileScreen(signedIn: Boolean, name: String, email: String, savedCount: Int, listingCount: Int, onAccount: () -> Unit, onListings: () -> Unit, onConnectPayPal: () -> Unit) {
+private fun ProfileScreen(signedIn: Boolean, name: String, email: String, savedCount: Int, listingCount: Int, onAccount: () -> Unit, onListings: () -> Unit, onSaved: () -> Unit, onConnectPayPal: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Text("Your account", fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Surface(color = Panel, shape = RoundedCornerShape(20.dp), shadowElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
@@ -1231,7 +1231,7 @@ private fun ProfileScreen(signedIn: Boolean, name: String, email: String, savedC
             }
         }
         ProfileRow("My listings", "$listingCount listings", Icons.Default.Inventory, onListings)
-        ProfileRow("Saved items", "$savedCount saved", Icons.Default.Favorite, { tab = 4 })
+        ProfileRow("Saved items", "$savedCount saved", Icons.Default.Favorite, onSaved)
         ProfileRow("Purchases & orders", "Order history", Icons.Default.ReceiptLong, {})
         ProfileRow("Offers & bookings", "Manage trade offers and service requests", Icons.Default.Handyman, { showActivity = true; scope.launch { try { refreshAccountData() } catch (e: Exception) { message = e.message ?: "Could not load requests" } } })
         ProfileRow("Connect PayPal", "Set up seller payments and payouts", Icons.Default.AccountBalanceWallet, onConnectPayPal)
