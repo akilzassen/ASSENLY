@@ -304,7 +304,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                                     MarketplaceBackend.resendConfirmationEmail(email)
                                     message = "A new confirmation email has been requested. Check your inbox and spam folder."
                                 } catch (e: Exception) {
-                                    message = "Could not resend confirmation email: ${e.message ?: \"please try again later\"}"
+                                    message = "Could not resend confirmation email: ${e.message ?: "please try again later"}"
                                 } finally { authBusy = false }
                             }
                         },
