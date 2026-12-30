@@ -1,6 +1,9 @@
 package uk.sidehustle.app
 
 import android.os.Bundle
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.view.HapticFeedbackConstants
 import android.content.Intent
 import android.Manifest
 import android.content.Context
@@ -15,6 +18,8 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.composed
+import androidx.compose.ui.platform.LocalView
 import coil.compose.AsyncImage
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,7 +30,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -60,6 +76,16 @@ private val Lime = Color(0xFF218653)
 private val Muted = Color(0xFF68766E)
 private val MainText = Color(0xFF17231D)
 private val SoftPanel = Color(0xFFF0F4F1)
+
+private val LocalTapFeedback = staticCompositionLocalOf<() -> Unit> { {} }
+
+private fun Modifier.sideHustleClickable(onClick: () -> Unit): Modifier = composed {
+    val feedback = LocalTapFeedback.current
+    clickable {
+        feedback()
+        onClick()
+    }
+}
 
 private data class Listing(
     val title: String, val category: String, val price: String,
@@ -201,6 +227,14 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
     var nearbyPins by remember { mutableStateOf<List<MarketplaceBackend.NearbyMapPin>>(emptyList()) }
     var showMap by remember { mutableStateOf(true) }
     val context = LocalContext.current
+    val view = LocalView.current
+    var soundEnabled by remember { mutableStateOf(true) }
+    val tapTone = remember { ToneGenerator(AudioManager.STREAM_SYSTEM, 32) }
+    DisposableEffect(tapTone) { onDispose { tapTone.release() } }
+    val tapFeedback: () -> Unit = {
+        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        if (soundEnabled) tapTone.startTone(ToneGenerator.TONE_PROP_ACK, 48)
+    }
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
             scope.launch {
@@ -239,6 +273,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
     }
 
     MaterialTheme(colorScheme = lightColorScheme(primary = Lime, onPrimary = Color.White, background = Ink, surface = Panel, onSurface = MainText, onBackground = MainText, secondary = Color(0xFF47745A))) {
+      CompositionLocalProvider(LocalTapFeedback provides tapFeedback) {
         Scaffold(
             containerColor = Ink,
             bottomBar = {
@@ -246,10 +281,15 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                     val labels = listOf("Home", "Explore", "Sell", "Inbox", "Saved", "Account")
                     val icons = listOf(Icons.Default.Home, Icons.Default.Search, Icons.Default.AddBox, Icons.Default.ChatBubbleOutline, Icons.Default.Bookmark, Icons.Default.Person)
                     labels.forEachIndexed { i, label ->
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (tab == i) 1.13f else 1f,
+                            animationSpec = spring(dampingRatio = 0.58f, stiffness = 520f),
+                            label = "navigation icon scale"
+                        )
                         NavigationBarItem(
                             selected = tab == i,
-                            onClick = { tab = i; selected = null },
-                            icon = { Icon(icons[i], contentDescription = label) },
+                            onClick = { tapFeedback(); tab = i; selected = null },
+                            icon = { Icon(icons[i], contentDescription = label, modifier = Modifier.graphicsLayer { scaleX = iconScale; scaleY = iconScale }) },
                             label = { Text(label, fontSize = 10.sp) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Lime, indicatorColor = Lime, unselectedIconColor = Muted, unselectedTextColor = Muted)
                         )
@@ -263,9 +303,28 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                         Text("SIDEHUSTLE UK", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
                         Text("Marketplace", color = MainText, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     }
-                    IconButton(onClick = { tab = 4 }) { Icon(Icons.Default.AccountCircle, contentDescription = "Account", tint = Lime) }
+                    IconButton(onClick = { tapFeedback(); soundEnabled = !soundEnabled }) {
+                        Icon(if (soundEnabled) Icons.Default.VolumeUp else Icons.Default.VolumeOff, contentDescription = if (soundEnabled) "Turn sounds off" else "Turn sounds on", tint = Lime)
+                    }
+                    IconButton(onClick = { tapFeedback(); tab = 5 }) { Icon(Icons.Default.AccountCircle, contentDescription = "Account", tint = Lime) }
                 }
 
+                val activeScreen = when {
+                    showPost && !showAccount && !awaitingEmailConfirmation -> "post"
+                    awaitingEmailConfirmation -> "email-confirmation"
+                    showAccount -> "account"
+                    checkoutListing != null -> "checkout"
+                    selected != null -> "listing-detail"
+                    else -> "tab-$tab"
+                }
+                AnimatedContent(
+                    targetState = activeScreen,
+                    transitionSpec = {
+                        (fadeIn(tween(210)) + slideInHorizontally(tween(230)) { it / 18 }) togetherWith
+                            (fadeOut(tween(140)) + slideOutHorizontally(tween(180)) { -it / 22 })
+                    },
+                    label = "futuristic screen transitions"
+                ) { _ ->
                 when {
                     showPost && !showAccount && !awaitingEmailConfirmation -> PostListingScreen(onCancel = { showPost = false }, currentLocationReady = currentCoordinates != null, onGetCurrentLocation = locateUser, onPublish = { title, cat, price, location, desc, service, trade, imageUris, showApproximateOnMap ->
                         if (!signedIn) {
@@ -437,8 +496,9 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                         })
                     }
                 }
+                }
                 if (message.isNotBlank()) {
-                    Surface(color = Panel, modifier = Modifier.fillMaxWidth().clickable { message = "" }) {
+                    Surface(color = Panel, modifier = Modifier.fillMaxWidth().sideHustleClickable { message = "" }) {
                         Text(message + "  ·  Tap to dismiss", color = Lime, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
                     }
                 }
@@ -452,6 +512,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                 }
             }
         }
+      }
     }
 }
 
@@ -606,7 +667,7 @@ private fun NearbyListingsMap(
 
 @Composable
 private fun ListingCard(listing: Listing, onOpen: (Listing) -> Unit) {
-    Surface(color = Panel, shape = RoundedCornerShape(18.dp), shadowElevation = 2.dp, modifier = Modifier.fillMaxWidth().clickable { onOpen(listing) }) {
+    Surface(color = Panel, shape = RoundedCornerShape(18.dp), shadowElevation = 2.dp, modifier = Modifier.fillMaxWidth().sideHustleClickable { onOpen(listing) }) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(color = SoftPanel, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(96.dp)) {
                 if (listing.imageUris.firstOrNull() != null || listing.imageUrl.isNotBlank()) AsyncImage(model = listing.imageUris.firstOrNull() ?: listing.imageUrl, contentDescription = listing.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Box(contentAlignment = Alignment.Center) { Icon(if (listing.service) Icons.Default.Handyman else Icons.Default.Inventory2, null, tint = Lime, modifier = Modifier.size(34.dp)) }
@@ -625,7 +686,7 @@ private fun ListingCard(listing: Listing, onOpen: (Listing) -> Unit) {
 @Composable
 private fun ListingDetail(listing: Listing, saved: Boolean, onSave: () -> Unit, onMessage: () -> Unit, onBuy: () -> Unit, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
-        Text("‹  Back", color = Lime, modifier = Modifier.clickable { onBack() }.padding(vertical = 10.dp))
+        Text("‹  Back", color = Lime, modifier = Modifier.sideHustleClickable { onBack() }.padding(vertical = 10.dp))
         Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().height(220.dp)) {
             if (listing.imageUris.firstOrNull() != null || listing.imageUrl.isNotBlank()) AsyncImage(model = listing.imageUris.firstOrNull() ?: listing.imageUrl, contentDescription = listing.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Box(contentAlignment = Alignment.Center) { Icon(if (listing.service) Icons.Default.Handyman else Icons.Default.Inventory2, null, tint = Lime, modifier = Modifier.size(70.dp)) }
         }
@@ -663,14 +724,14 @@ private fun CheckoutScreen(listing: Listing, onBack: () -> Unit, onContinue: (St
                 }
             }
             Text("PAYMENT METHOD", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().clickable { method = "PayPal" }) {
+            Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().sideHustleClickable { method = "PayPal" }) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.AccountBalanceWallet, null, tint = Lime)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) { Text("PayPal", fontWeight = FontWeight.Bold); Text("Pay using your PayPal account", color = Muted, fontSize = 11.sp) }
                     RadioButton(selected = method == "PayPal", onClick = { method = "PayPal" })
                 }
             }
-            Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().clickable { method = "Card" }) {
+            Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().sideHustleClickable { method = "Card" }) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.CreditCard, null, tint = Lime)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) { Text("Debit or credit card", fontWeight = FontWeight.Bold); Text("Visa, Mastercard and supported cards", color = Muted, fontSize = 11.sp) }
@@ -752,7 +813,7 @@ private fun PostListingScreen(onCancel: () -> Unit, currentLocationReady: Boolea
             if (selectedPhotos.isNotEmpty()) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
                     items(selectedPhotos) { photo ->
-                        Surface(shape = RoundedCornerShape(12.dp), color = SoftPanel, modifier = Modifier.size(88.dp).clickable { selectedPhotos = selectedPhotos - photo }) {
+                        Surface(shape = RoundedCornerShape(12.dp), color = SoftPanel, modifier = Modifier.size(88.dp).sideHustleClickable { selectedPhotos = selectedPhotos - photo }) {
                             Box {
                                 AsyncImage(model = photo, contentDescription = "Selected listing photo", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                 Surface(color = Color.Black.copy(alpha = 0.65f), shape = RoundedCornerShape(20.dp), modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(22.dp).clickable { selectedPhotos = selectedPhotos - photo }) {
@@ -901,7 +962,7 @@ private fun AccountScreen(
 
 @Composable
 private fun ActionTile(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, onClick: () -> Unit) {
-    Surface(color = Panel, shape = RoundedCornerShape(16.dp), shadowElevation = 2.dp, modifier = modifier.clickable { onClick() }) {
+    Surface(color = Panel, shape = RoundedCornerShape(16.dp), shadowElevation = 2.dp, modifier = modifier.sideHustleClickable { onClick() }) {
         Column(Modifier.padding(vertical = 14.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, null, tint = Lime, modifier = Modifier.size(24.dp))
             Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
