@@ -171,7 +171,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
             if (remote.isNotEmpty()) {
                 listings = remote.map { row ->
                     Listing(row.title, row.category, row.priceLabel, row.locationName,
-                        "SIDEHUSTLE seller", row.description, row.listingType == "service")
+                        "SIDEHUSTLE seller", row.description, row.listingType == "service", id = row.id, isTrade = row.listingType == "swap")
                 }
             } else if (userId != null) {
                 listings = emptyList()
@@ -265,7 +265,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                                     name = name.ifBlank { email.substringBefore("@") }
                                     showAccount = false
                                     val remote = MarketplaceBackend.loadActiveListings()
-                                    listings = remote.map { row -> Listing(row.title, row.category, row.priceLabel, row.locationName, "SIDEHUSTLE seller", row.description, row.listingType == "service", id = row.id) }
+                                    listings = remote.map { row -> Listing(row.title, row.category, row.priceLabel, row.locationName, "SIDEHUSTLE seller", row.description, row.listingType == "service", id = row.id, isTrade = row.listingType == "swap") }
                                     message = "Signed in. You are connected to the shared marketplace."
                                 } catch (e: Exception) { message = "Sign-in failed: ${e.message ?: "check your details"}" }
                                 finally { authBusy = false }
