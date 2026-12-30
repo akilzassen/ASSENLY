@@ -105,7 +105,8 @@ private data class Listing(
     val imageUrl: String = "",
     val imageUris: List<String> = emptyList(),
     val id: String? = null,
-    val isTrade: Boolean = false
+    val isTrade: Boolean = false,
+    val sellerId: String? = null
 )
 
 private val starterListings = listOf(
@@ -178,7 +179,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
             val photoUrls = row.id?.let { MarketplaceBackend.loadListingImageUrls(it) }.orEmpty()
             Listing(row.title, row.category, row.priceLabel, row.locationName,
                 "SIDEHUSTLE seller", row.description, row.listingType == "service",
-                imageUris = photoUrls, id = row.id, isTrade = row.listingType == "swap")
+                imageUris = photoUrls, id = row.id, isTrade = row.listingType == "swap", sellerId = row.sellerId)
         }
     }
 
