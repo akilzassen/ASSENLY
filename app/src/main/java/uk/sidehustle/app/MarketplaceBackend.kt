@@ -202,14 +202,6 @@ object MarketplaceBackend {
         return record.id!!
     }
 
-    @Serializable
-    data class ListingImageRecord(
-        @SerialName("listing_id") val listingId: String,
-        @SerialName("owner_id") val ownerId: String,
-        @SerialName("storage_path") val storagePath: String,
-        @SerialName("sort_order") val sortOrder: Int
-    )
-
     suspend fun attachListingPhoto(listingId: String, storagePath: String, sortOrder: Int) {
         val userId = currentUserId() ?: error("Sign in before attaching photos.")
         client.from("listing_images").insert(
@@ -247,6 +239,121 @@ object MarketplaceBackend {
         val path = "$userId/$listingId/${UUID.randomUUID()}.$extension"
         client.storage.from("listing-photos").upload(path, bytes)
         return path
+    }
+
+
+    @Serializable
+    data class FavouriteRecord(
+        @SerialName("listing_id") val listingId: String,
+        @SerialName("user_id") val userId: String
+    )
+
+    @Serializable
+    data class ConversationRecord(
+        val id: String,
+        @SerialName("listing_id") val listingId: String? = null,
+        @SerialName("created_at") val createdAt: String? = null
+    )
+
+    @Serializable
+    data class MessageRecord(
+        val id: String? = null,
+        @SerialName("conversation_id") val conversationId: String,
+        @SerialName("sender_id") val senderId: String,
+        val body: String,
+        @SerialName("created_at") val createdAt: String? = null
+    )
+
+    suspend fun loadFavouriteIds(): Set<String> {
+        val userId = currentUserId() ?: return emptySet()
+        return client.from("favourites").select {
+            filter { eq("user_id", userId) }
+        }.decodeList<FavouriteRecord>().map { it.listingId }.toSet()
+    }
+
+    suspend fun setFavourite(listingId: String, isSaved: Boolean) {
+        val userId = currentUserId() ?: error("Sign in to save listings.")
+        if (isSaved) {
+            client.from("favourites").insert(FavouriteRecord(listingId, userId))
+        } else {
+            client.from("favourites").delete {
+                filter {
+                    eq("listing_id", listingId)
+                    eq("user_id", userId)
+                }
+            }
+        }
+    }
+
+    suspend fun loadListingImageUrls(listingId: String): List<String> {
+        val records = client.from("listing_images").select {
+            filter { eq("listing_id", listingId) }
+            order("sort_order")
+        }.decodeList<ListingImageRecord>()
+        return records.mapNotNull { record ->
+            try { createSignedPhotoUrl(record.storagePath) } catch (_: Exception) { null }
+        }
+    }
+
+    private suspend fun createSignedPhotoUrl(storagePath: String): String = withContext(Dispatchers.IO) {
+        val accessToken = client.auth.currentAccessTokenOrNull() ?: error("Sign in to view listing photos.")
+        val encodedPath = storagePath.split("/").joinToString("/") {
+            java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20")
+        }
+        val endpoint = java.net.URL("${BuildConfig.SUPABASE_URL}/storage/v1/object/sign/listing-photos/$encodedPath")
+        val connection = (endpoint.openConnection() as java.net.HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 20000
+            readTimeout = 30000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            setRequestProperty("Authorization", "Bearer $accessToken")
+        }
+        try {
+            connection.outputStream.use { it.write(org.json.JSONObject().put("expiresIn", 3600).toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) error("Could not load listing photo (HTTP $code).")
+            val signed = org.json.JSONObject(response).optString("signedURL")
+            require(signed.isNotBlank()) { "Photo service did not return a signed URL." }
+            if (signed.startsWith("https://") || signed.startsWith("http://")) signed
+            else "${BuildConfig.SUPABASE_URL}/storage/v1${if (signed.startsWith("/")) signed else "/$signed"}"
+        } finally { connection.disconnect() }
+    }
+
+    suspend fun startListingConversation(listingId: String): String {
+        val response = authenticatedRestRequest(
+            "rpc/start_listing_conversation",
+            "POST",
+            org.json.JSONObject().put("p_listing_id", listingId)
+        )
+        val id = try { org.json.JSONArray(response).optString(0) } catch (_: Exception) {
+            response.trim().trim('"')
+        }
+        require(id.isNotBlank()) { "Could not start this conversation." }
+        return id
+    }
+
+    suspend fun loadConversations(): List<ConversationRecord> =
+        client.from("conversations").select {
+            order("updated_at", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
+            limit(100)
+        }.decodeList()
+
+    suspend fun loadMessages(conversationId: String): List<MessageRecord> =
+        client.from("messages").select {
+            filter { eq("conversation_id", conversationId) }
+            order("created_at", io.github.jan.supabase.postgrest.query.Order.ASCENDING)
+            limit(200)
+        }.decodeList()
+
+    suspend fun sendMessage(conversationId: String, body: String) {
+        val senderId = currentUserId() ?: error("Sign in to send messages.")
+        val clean = body.trim()
+        require(clean.isNotBlank() && clean.length <= 2000) { "Messages must be between 1 and 2,000 characters." }
+        client.from("messages").insert(MessageRecord(conversationId = conversationId, senderId = senderId, body = clean))
     }
 
     data class PayPalCheckoutStart(val orderId: String, val approvalUrl: String)
