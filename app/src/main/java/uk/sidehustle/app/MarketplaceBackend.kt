@@ -348,6 +348,22 @@ object MarketplaceBackend {
     )
 
     @Serializable
+    data class OrderView(
+        val id: String,
+        @SerialName("listing_id") val listingId: String,
+        @SerialName("listing_title") val listingTitle: String,
+        @SerialName("amount_pence") val amountPence: Int,
+        val status: String,
+        @SerialName("delivery_status") val deliveryStatus: String
+    )
+
+    suspend fun loadMyOrders(): List<OrderView> =
+        client.from("orders").select {
+            order("created_at", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
+            limit(100)
+        }.decodeList()
+
+    @Serializable
     data class TradeOfferView(
         val id: String,
         @SerialName("listing_id") val listingId: String,
