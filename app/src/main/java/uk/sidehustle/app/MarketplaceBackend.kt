@@ -38,12 +38,24 @@ object MarketplaceBackend {
         @SerialName("created_at") val createdAt: String? = null
     )
 
-    suspend fun createAccount(displayName: String, email: String, password: String) {
-        client.auth.signUpWith(Email, redirectUrl = "sidehustleuk://auth-callback") {
+    suspend fun createAccount(displayName: String, email: String, password: String): Boolean {
+        val createdUser = client.auth.signUpWith(Email, redirectUrl = "sidehustleuk://auth-callback") {
             this.email = email.trim()
             this.password = password
             data = buildJsonObject { put("display_name", displayName.trim()) }
         }
+        // Supabase returns an obfuscated user with no identities for a previously registered email.
+        return createdUser != null && createdUser.identities.isNullOrEmpty()
+    }
+
+    suspend fun sendPasswordReset(email: String) {
+        require(email.trim().contains("@")) { "Enter a valid email address." }
+        client.auth.resetPasswordForEmail(email = email.trim(), redirectUrl = "sidehustleuk://auth-callback")
+    }
+
+    suspend fun updatePassword(newPassword: String) {
+        require(newPassword.length >= 8) { "Your new password must be at least 8 characters." }
+        client.auth.updateUser { password = newPassword }
     }
 
     suspend fun resendConfirmationEmail(email: String) {
