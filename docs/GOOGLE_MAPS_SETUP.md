@@ -20,7 +20,7 @@ Google's setup and key-restriction instructions: https://developers.google.com/m
 3. Name it exactly `GOOGLE_MAPS_API_KEY`.
 4. Paste the API key as the secret value and save it.
 
-The Android build workflow reads this secret as an environment variable. The key is not committed to the repository. After adding it, run the **Build SIDEHUSTLE UK APK** workflow again from the Actions tab.
+The Android build workflow reads this secret as an environment variable. The key is not committed to the repository. After adding it, run the **Build SIDEHUSTLE UK APK** workflow again from the Actions tab. A successful build will package the key into the app's Android manifest at build time; never commit the key itself.
 
 ## 3. Location and privacy behaviour
 
