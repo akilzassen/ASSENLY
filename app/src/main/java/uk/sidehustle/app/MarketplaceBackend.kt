@@ -202,6 +202,14 @@ object MarketplaceBackend {
         return record.id!!
     }
 
+    @Serializable
+    data class ListingImageRecord(
+        @SerialName("listing_id") val listingId: String,
+        @SerialName("owner_id") val ownerId: String,
+        @SerialName("storage_path") val storagePath: String,
+        @SerialName("sort_order") val sortOrder: Int
+    )
+
     suspend fun attachListingPhoto(listingId: String, storagePath: String, sortOrder: Int) {
         val userId = currentUserId() ?: error("Sign in before attaching photos.")
         client.from("listing_images").insert(
@@ -288,7 +296,7 @@ object MarketplaceBackend {
     suspend fun loadListingImageUrls(listingId: String): List<String> {
         val records = client.from("listing_images").select {
             filter { eq("listing_id", listingId) }
-            order("sort_order")
+            order("sort_order", io.github.jan.supabase.postgrest.query.Order.ASCENDING)
         }.decodeList<ListingImageRecord>()
         return records.mapNotNull { record ->
             try { createSignedPhotoUrl(record.storagePath) } catch (_: Exception) { null }
