@@ -18,6 +18,9 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.composed
 import androidx.compose.ui.platform.LocalView
 import coil.compose.AsyncImage
@@ -81,10 +84,18 @@ private val LocalTapFeedback = staticCompositionLocalOf<() -> Unit> { {} }
 
 private fun Modifier.sideHustleClickable(onClick: () -> Unit): Modifier = composed {
     val feedback = LocalTapFeedback.current
-    clickable {
-        feedback()
-        onClick()
-    }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.975f else 1f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 650f),
+        label = "press interaction"
+    )
+    graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+        .clickable(interactionSource = interactionSource, indication = LocalIndication.current) {
+            feedback()
+            onClick()
+        }
 }
 
 private data class Listing(
