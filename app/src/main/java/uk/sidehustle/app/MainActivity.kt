@@ -166,6 +166,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
     var conversationMessages by remember { mutableStateOf<List<MarketplaceBackend.MessageRecord>>(emptyList()) }
     var tradeOffers by remember { mutableStateOf<List<MarketplaceBackend.TradeOfferView>>(emptyList()) }
     var serviceBookings by remember { mutableStateOf<List<MarketplaceBackend.ServiceBookingView>>(emptyList()) }
+    var orders by remember { mutableStateOf<List<MarketplaceBackend.OrderView>>(emptyList()) }
 
     suspend fun refreshRemoteListings() {
         val remote = MarketplaceBackend.loadActiveListings()
@@ -183,6 +184,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
         conversations = MarketplaceBackend.loadConversations()
         tradeOffers = MarketplaceBackend.loadTradeOffers()
         serviceBookings = MarketplaceBackend.loadServiceBookings()
+        orders = MarketplaceBackend.loadMyOrders()
     }
     LaunchedEffect(authVerified) {
         if (authVerified) {
@@ -250,6 +252,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
             conversations = emptyList()
             tradeOffers = emptyList()
             serviceBookings = emptyList()
+            orders = emptyList()
             activeConversationId = null
             conversationMessages = emptyList()
         }
@@ -399,6 +402,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                     showActivity -> ActivityScreen(
                         tradeOffers = tradeOffers,
                         serviceBookings = serviceBookings,
+                        orders = orders,
                         listings = listings,
                         currentUserId = currentUserId,
                         onBack = { showActivity = false },
@@ -1156,6 +1160,7 @@ private fun ConversationScreen(
 private fun ActivityScreen(
     tradeOffers: List<MarketplaceBackend.TradeOfferView>,
     serviceBookings: List<MarketplaceBackend.ServiceBookingView>,
+    orders: List<MarketplaceBackend.OrderView>,
     listings: List<Listing>,
     currentUserId: String?,
     onBack: () -> Unit,
@@ -1167,6 +1172,18 @@ private fun ActivityScreen(
             Text("Offers & bookings", fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Text("Manage requests you have sent or received.", color = Muted)
             Text("‹  Back to account", color = Lime, modifier = Modifier.sideHustleClickable { onBack() }.padding(top = 8.dp))
+        }
+        item { Text("ORDERS", color = Muted, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+        if (orders.isEmpty()) item { Text("No purchases or sales yet.", color = Muted, fontSize = 12.sp) }
+        items(orders, key = { "order-${it.id}" }) { order ->
+            Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(order.listingTitle, fontWeight = FontWeight.Bold)
+                    Text("£" + "%.2f".format(order.amountPence / 100.0), color = Lime, fontWeight = FontWeight.Bold)
+                    Text("Order: ${order.status.replace('_', ' ')}", color = Muted, fontSize = 12.sp)
+                    Text("Delivery: ${order.deliveryStatus.replace('_', ' ')}", color = Muted, fontSize = 11.sp)
+                }
+            }
         }
         item { Text("TRADE OFFERS", color = Muted, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
         if (tradeOffers.isEmpty()) item { Text("No trade offers yet.", color = Muted, fontSize = 12.sp) }
@@ -1232,7 +1249,7 @@ private fun ProfileScreen(signedIn: Boolean, name: String, email: String, savedC
         }
         ProfileRow("My listings", "$listingCount listings", Icons.Default.Inventory, onListings)
         ProfileRow("Saved items", "$savedCount saved", Icons.Default.Favorite, onSaved)
-        ProfileRow("Purchases & orders", "Order history", Icons.Default.ReceiptLong, {})
+        ProfileRow("Purchases & orders", "Order history", Icons.Default.ReceiptLong, { showActivity = true; scope.launch { try { refreshAccountData() } catch (e: Exception) { message = e.message ?: "Could not load orders" } } })
         ProfileRow("Offers & bookings", "Manage trade offers and service requests", Icons.Default.Handyman, { showActivity = true; scope.launch { try { refreshAccountData() } catch (e: Exception) { message = e.message ?: "Could not load requests" } } })
         ProfileRow("Connect PayPal", "Set up seller payments and payouts", Icons.Default.AccountBalanceWallet, onConnectPayPal)
         ProfileRow("Seller profile", "Services, ratings and reviews", Icons.Default.Storefront, {})
