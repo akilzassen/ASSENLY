@@ -1502,7 +1502,8 @@ private fun AccountScreen(
             enabled = !busy && email.contains("@") && password.length >= (if (createMode) 8 else 6) && (!createMode || name.isNotBlank()),
             modifier = Modifier.fillMaxWidth()
         ) { Text(if (busy) "Please wait…" else if (createMode) "Create account" else "Sign in") }
-        if (!createMode) TextButton(onClick = onForgotPassword, enabled = !busy, modifier = Modifier.align(Alignment.End)) { Text("Forgot password?") }
+        TextButton(onClick = onForgotPassword, enabled = !busy, modifier = Modifier.align(Alignment.End)) { Text("Forgot password?") }
+        if (createMode) TextButton(onClick = { createMode = false }, enabled = !busy) { Text("Already have an account? Sign in") }
         Text("New accounts may require email verification. Use at least 8 characters for your password.", color = Muted, fontSize = 11.sp)
         OutlinedButton(onClick = onSignOut, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
         TextButton(onClick = onCancel) { Text("Cancel") }
