@@ -338,7 +338,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                         )
                         NavigationBarItem(
                             selected = tab == i,
-                            onClick = { tapFeedback(); tab = i; selected = null },
+                            onClick = { tapFeedback(); tab = i; selected = null; showActivity = false; showNotifications = false; activeConversationId = null },
                             icon = { Icon(icons[i], contentDescription = label, modifier = Modifier.graphicsLayer { scaleX = iconScale; scaleY = iconScale }) },
                             label = { Text(label, fontSize = 10.sp) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Lime, indicatorColor = Lime, unselectedIconColor = Muted, unselectedTextColor = Muted)
@@ -356,7 +356,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                     IconButton(onClick = { tapFeedback(); soundEnabled = !soundEnabled }) {
                         Icon(if (soundEnabled) Icons.Default.VolumeUp else Icons.Default.VolumeOff, contentDescription = if (soundEnabled) "Turn sounds off" else "Turn sounds on", tint = Lime)
                     }
-                    IconButton(onClick = { tapFeedback(); tab = 5 }) { Icon(Icons.Default.AccountCircle, contentDescription = "Account", tint = Lime) }
+                    IconButton(onClick = { tapFeedback(); tab = 5; showActivity = false; showNotifications = false; activeConversationId = null }) { Icon(Icons.Default.AccountCircle, contentDescription = "Account", tint = Lime) }
                     IconButton(onClick = {
                         tapFeedback()
                         if (!signedIn) { showAccount = true; message = "Sign in to view notifications." }
