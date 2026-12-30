@@ -53,7 +53,8 @@ private data class Listing(
     val location: String, val seller: String, val description: String,
     val service: Boolean = false,
     val imageUrl: String = "",
-    val imageUris: List<String> = emptyList()
+    val imageUris: List<String> = emptyList(),
+    val id: String? = null
 )
 
 private val starterListings = listOf(
@@ -67,13 +68,17 @@ private val starterListings = listOf(
 
 class MainActivity : ComponentActivity() {
     private val authVerified = mutableStateOf(false)
+    private val paypalReturnOrderId = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SideHustleSupabase.client.handleDeeplinks(intent) {
             authVerified.value = true
         }
-        setContent { MarketplaceApp(authVerified.value) }
+        if (intent.data?.host == "paypal-return") {
+            paypalReturnOrderId.value = intent.data?.getQueryParameter("orderId")
+        }
+        setContent { MarketplaceApp(authVerified.value, paypalReturnOrderId.value) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -82,11 +87,14 @@ class MainActivity : ComponentActivity() {
         SideHustleSupabase.client.handleDeeplinks(intent) {
             authVerified.value = true
         }
+        if (intent.data?.host == "paypal-return") {
+            paypalReturnOrderId.value = intent.data?.getQueryParameter("orderId")
+        }
     }
 }
 
 @Composable
-private fun MarketplaceApp(authVerified: Boolean) {
+private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?) {
     var tab by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("All") }
@@ -114,11 +122,23 @@ private fun MarketplaceApp(authVerified: Boolean) {
                     val remote = MarketplaceBackend.loadActiveListings()
                     listings = remote.map { row ->
                         Listing(row.title, row.category, row.priceLabel, row.locationName,
-                            "SIDEHUSTLE seller", row.description, row.listingType == "service")
+                            "SIDEHUSTLE seller", row.description, row.listingType == "service", id = row.id)
                     }
                 }
             } catch (e: Exception) {
                 message = "Email verified, but marketplace refresh failed. Please reopen Explore."
+            }
+        }
+    }
+    LaunchedEffect(paypalReturnOrderId) {
+        val returnedOrderId = paypalReturnOrderId
+        if (!returnedOrderId.isNullOrBlank()) {
+            try {
+                val result = MarketplaceBackend.capturePayPalOrder(returnedOrderId)
+                message = if (result) "PayPal payment completed. Your order is confirmed." else "PayPal has not confirmed this payment yet."
+                checkoutListing = null
+            } catch (e: Exception) {
+                message = "PayPal payment could not be confirmed: ${e.message ?: "please contact support"}"
             }
         }
     }
@@ -208,7 +228,7 @@ private fun MarketplaceApp(authVerified: Boolean) {
                                         val path = MarketplaceBackend.uploadListingPhoto(context, id, android.net.Uri.parse(uri))
                                         MarketplaceBackend.attachListingPhoto(id, path, index)
                                     }
-                                    listings = listOf(Listing(title, cat, price, location, name, desc, service, imageUris = imageUris)) + listings
+                                    listings = listOf(Listing(title, cat, price, location, name, desc, service, imageUris = imageUris, id = id)) + listings
                                     showPost = false
                                     tab = 1
                                     message = "Listing published to the shared marketplace."
@@ -228,7 +248,7 @@ private fun MarketplaceApp(authVerified: Boolean) {
                                     name = name.ifBlank { email.substringBefore("@") }
                                     showAccount = false
                                     val remote = MarketplaceBackend.loadActiveListings()
-                                    listings = remote.map { row -> Listing(row.title, row.category, row.priceLabel, row.locationName, "SIDEHUSTLE seller", row.description, row.listingType == "service") }
+                                    listings = remote.map { row -> Listing(row.title, row.category, row.priceLabel, row.locationName, "SIDEHUSTLE seller", row.description, row.listingType == "service", id = row.id) }
                                     message = "Signed in. You are connected to the shared marketplace."
                                 } catch (e: Exception) { message = "Sign-in failed: ${e.message ?: "check your details"}" }
                                 finally { authBusy = false }
@@ -250,7 +270,28 @@ private fun MarketplaceApp(authVerified: Boolean) {
                             scope.launch { try { MarketplaceBackend.signOut(); signedIn = false; name = ""; message = "Signed out." } catch (e: Exception) { message = e.message ?: "Sign-out failed" } finally { authBusy = false } }
                         },
                         onCancel = { showAccount = false })
-                    checkoutListing != null -> CheckoutScreen(checkoutListing!!, { checkoutListing = null }, { method -> message = "$method checkout selected. Secure payment provider connection is not enabled yet."; checkoutListing = null })
+                    checkoutListing != null -> CheckoutScreen(checkoutListing!!, { checkoutListing = null }, { method ->
+                        val item = checkoutListing
+                        if (method != "PayPal") {
+                            message = "$method payments are not connected yet."
+                        } else if (item?.id.isNullOrBlank()) {
+                            message = "This sample listing cannot be purchased. Choose a live listing published by a seller."
+                        } else if (!signedIn) {
+                            message = "Sign in before paying."
+                            showAccount = true
+                        } else {
+                            authBusy = true
+                            scope.launch {
+                                try {
+                                    val payment = MarketplaceBackend.createPayPalOrder(item!!.id!!)
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(payment.approvalUrl)))
+                                    message = "Continue securely with PayPal. Return to SIDEHUSTLE UK after approving."
+                                } catch (e: Exception) {
+                                    message = "Could not start PayPal checkout: ${e.message ?: "please try again"}"
+                                } finally { authBusy = false }
+                            }
+                        }
+                    })
                     selected != null -> ListingDetail(selected!!, selected!!.title in saved, { saved = if (selected!!.title in saved) saved - selected!!.title else saved + selected!!.title }, { message = "Messaging will be available when online accounts are connected." }, { checkoutListing = selected }, { selected = null })
                     else -> when (tab) {
                         0 -> HomeScreen(listings, query, { query = it }, { selected = it }, { tab = 1 }, { showPost = true }, locationLabel, locateUser)
@@ -391,7 +432,7 @@ private fun ListingDetail(listing: Listing, saved: Boolean, onSave: () -> Unit, 
             Button(onClick = onMessage, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Chat, null); Spacer(Modifier.width(5.dp)); Text("Message") }
         }
         Button(onClick = onBuy, modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) { Icon(Icons.Default.Lock, null); Spacer(Modifier.width(8.dp)); Text("Buy now") }
-        Text("Secure checkout options: PayPal or debit / credit card.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+        Text("PayPal checkout is being connected. Seller must have an approved PayPal payout account.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -426,7 +467,7 @@ private fun CheckoutScreen(listing: Listing, onBack: () -> Unit, onContinue: (St
                 }
             }
             Button(onClick = { onContinue(method) }, modifier = Modifier.fillMaxWidth()) { Text("Continue with $method") }
-            Text("Payment provider checkout is not connected yet. No money will be taken from this screen.", color = Muted, fontSize = 11.sp)
+            Text("You will approve payment securely on PayPal. The app confirms the order with the server after you return.", color = Muted, fontSize = 11.sp)
             TextButton(onClick = onBack) { Text("Back to listing") }
         }
     }
