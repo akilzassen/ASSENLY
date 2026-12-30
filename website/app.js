@@ -7,7 +7,7 @@ const headers = (extra={}) => ({apikey:SUPABASE_KEY,Authorization:accessToken?("
 const money = (row) => row.price_label || (row.price_pence != null ? new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP"}).format(row.price_pence/100) : "Price on request");
 const esc = (v="") => String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function toast(message){$("toast").textContent=message;$("toast").classList.remove("hidden");setTimeout(()=>$("toast").classList.add("hidden"),3200)}
-function typeLabel(t){return ({item:"For sale",sale:"For sale",trade:"Trade",service:"Service"})[t]||t||"Marketplace"}
+function typeLabel(t){return ({item:"For sale",sale:"For sale",swap:"Trade",service:"Service",gig:"Gig",business:"Business"})[t]||t||"Marketplace"}
 async function loadListings(){
  $("resultCount").textContent="Loading live listings…";
  try{
