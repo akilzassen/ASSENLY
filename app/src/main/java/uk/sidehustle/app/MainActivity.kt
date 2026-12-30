@@ -415,7 +415,7 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
                 ) { _ ->
                 when {
                     passwordResetMode -> PasswordResetScreen(
-                        busy = authBusy,
+                        busy = authBusy || !authVerified,
                         onSave = { newPassword ->
                             authBusy = true
                             scope.launch {
@@ -565,10 +565,12 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
                                     }
                                 } catch (e: Exception) {
                                     val detail = e.message ?: "please try again"
-                                    message = if (detail.contains("email_address_not_authorized", ignoreCase = true)) {
-                                        "Email verification is not yet enabled for new customer addresses. The marketplace needs a custom SMTP email provider in Supabase."
-                                    } else {
-                                        "Account creation failed: $detail"
+                                    message = when {
+                                        detail.contains("already registered", ignoreCase = true) ->
+                                            "This email already has a SIDEHUSTLE ID. Sign in or use Forgot password to recover access."
+                                        detail.contains("email_address_not_authorized", ignoreCase = true) ->
+                                            "Email verification is not yet enabled for new customer addresses. SIDEHUSTLE UK needs a verified email provider."
+                                        else -> "Account creation failed: $detail"
                                     }
                                 }
                                 finally { authBusy = false }
@@ -1497,7 +1499,7 @@ private fun AccountScreen(
         }
         Button(
             onClick = { if (createMode) onCreate(password) else onSignIn(password) },
-            enabled = !busy && email.contains("@") && password.length >= 6 && (!createMode || name.isNotBlank()),
+            enabled = !busy && email.contains("@") && password.length >= (if (createMode) 8 else 6) && (!createMode || name.isNotBlank()),
             modifier = Modifier.fillMaxWidth()
         ) { Text(if (busy) "Please wait…" else if (createMode) "Create account" else "Sign in") }
         if (!createMode) TextButton(onClick = onForgotPassword, enabled = !busy, modifier = Modifier.align(Alignment.End)) { Text("Forgot password?") }
