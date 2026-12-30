@@ -307,7 +307,14 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                                     awaitingEmailConfirmation = true
                                     showAccount = false
                                     message = "Confirmation email requested. Check your inbox and spam folder."
-                                } catch (e: Exception) { message = "Account creation failed: ${e.message ?: "please try again"}" }
+                                } catch (e: Exception) {
+                                    val detail = e.message ?: "please try again"
+                                    message = if (detail.contains("email_address_not_authorized", ignoreCase = true)) {
+                                        "Email verification is not yet enabled for new customer addresses. The marketplace needs a custom SMTP email provider in Supabase."
+                                    } else {
+                                        "Account creation failed: $detail"
+                                    }
+                                }
                                 finally { authBusy = false }
                             }
                         },
@@ -687,6 +694,7 @@ private fun EmailConfirmationScreen(
             Column(Modifier.padding(16.dp)) {
                 Text("Still waiting?", fontWeight = FontWeight.SemiBold)
                 Text("Check Spam or Promotions, make sure the address is correct, then request another email.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
+                Text("If you have already confirmed this address, choose Back to sign in. You do not need to register again.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
             }
         }
         Button(onClick = onResend, enabled = !busy, modifier = Modifier.fillMaxWidth().padding(top = 22.dp)) {
