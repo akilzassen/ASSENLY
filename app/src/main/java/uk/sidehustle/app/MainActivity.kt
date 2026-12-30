@@ -262,7 +262,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                 }
 
                 when {
-                    showPost && !showAccount && !awaitingEmailConfirmation -> PostListingScreen(onCancel = { showPost = false }, onPublish = { title, cat, price, location, desc, service, trade, imageUris, showApproximateOnMap ->
+                    showPost && !showAccount && !awaitingEmailConfirmation -> PostListingScreen(onCancel = { showPost = false }, currentLocationReady = currentCoordinates != null, onGetCurrentLocation = locateUser, onPublish = { title, cat, price, location, desc, service, trade, imageUris, showApproximateOnMap ->
                         if (!signedIn) {
                             message = "Create an account or sign in before publishing."
                             showAccount = true
@@ -391,7 +391,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                             onRequestLocation = locateUser,
                             onPinSelected = { id -> listings.firstOrNull { it.id == id }?.let { selected = it } }
                         )
-                        2 -> PostListingScreen(onCancel = { tab = 0 }, onPublish = { title, cat, price, location, desc, service, trade, imageUris, showApproximateOnMap ->
+                        2 -> PostListingScreen(onCancel = { tab = 0 }, currentLocationReady = currentCoordinates != null, onGetCurrentLocation = locateUser, onPublish = { title, cat, price, location, desc, service, trade, imageUris, showApproximateOnMap ->
                             if (!signedIn) { showAccount = true; message = "Sign in or create an account to publish." }
                             else {
                                 authBusy = true
@@ -680,7 +680,7 @@ private fun CheckoutScreen(listing: Listing, onBack: () -> Unit, onContinue: (St
 }
 
 @Composable
-private fun PostListingScreen(onCancel: () -> Unit, onPublish: (String, String, String, String, String, Boolean, Boolean, List<String>, Boolean) -> Unit) {
+private fun PostListingScreen(onCancel: () -> Unit, currentLocationReady: Boolean = false, onGetCurrentLocation: () -> Unit = {}, onPublish: (String, String, String, String, String, Boolean, Boolean, List<String>, Boolean) -> Unit) {
     var title by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("") }
@@ -727,6 +727,14 @@ private fun PostListingScreen(onCancel: () -> Unit, onPublish: (String, String, 
                             Text("Your exact address and coordinates are never shown publicly.", color = Muted, fontSize = 11.sp)
                         }
                     }
+                    if (showApproximateOnMap) {
+                        OutlinedButton(onClick = onGetCurrentLocation, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Default.MyLocation, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (currentLocationReady) "Location ready · update my area" else "Use my current area")
+                        }
+                        Text(if (currentLocationReady) "Your listing will appear at a blurred point near your area." else "Get your location before publishing to add a map pin. Your exact address stays private.", color = Muted, fontSize = 11.sp)
+                    }
                 }
             }
             Text("PHOTOS", color = Muted, fontSize = 10.sp)
@@ -754,7 +762,7 @@ private fun PostListingScreen(onCancel: () -> Unit, onPublish: (String, String, 
             Text("DESCRIPTION", color = Muted, fontSize = 10.sp)
             OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth().height(120.dp), placeholder = { Text("Describe condition, details, availability or what is included…") })
             Text("Photos are currently attached to this device preview. Shared online photo storage will be connected before public launch.", color = Muted, fontSize = 11.sp)
-            Button(onClick = { if (title.isNotBlank() && price.isNotBlank() && location.isNotBlank()) onPublish(title, category, price, location, description, service, trade, selectedPhotos, showApproximateOnMap) }, enabled = title.isNotBlank() && price.isNotBlank() && location.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Preview listing") }
+            Button(onClick = { if (title.isNotBlank() && price.isNotBlank() && location.isNotBlank()) onPublish(title, category, price, location, description, service, trade, selectedPhotos, showApproximateOnMap) }, enabled = title.isNotBlank() && price.isNotBlank() && location.isNotBlank() && (!showApproximateOnMap || currentLocationReady), modifier = Modifier.fillMaxWidth()) { Text("Preview listing") }
             TextButton(onClick = onCancel) { Text("Cancel") }
         }
     }
