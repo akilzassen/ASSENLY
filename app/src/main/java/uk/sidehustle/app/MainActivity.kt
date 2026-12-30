@@ -286,7 +286,16 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                                     val remote = MarketplaceBackend.loadActiveListings()
                                     listings = remote.map { row -> Listing(row.title, row.category, row.priceLabel, row.locationName, "SIDEHUSTLE seller", row.description, row.listingType == "service", id = row.id, isTrade = row.listingType == "swap") }
                                     message = "Signed in. You are connected to the shared marketplace."
-                                } catch (e: Exception) { message = "Sign-in failed: ${e.message ?: "check your details"}" }
+                                } catch (e: Exception) {
+                                    val detail = e.message ?: "check your details"
+                                    if (detail.contains("confirm", ignoreCase = true) || detail.contains("not verified", ignoreCase = true)) {
+                                        awaitingEmailConfirmation = true
+                                        showAccount = false
+                                        message = "Please confirm your email address before signing in."
+                                    } else {
+                                        message = "Sign-in failed: $detail"
+                                    }
+                                }
                                 finally { authBusy = false }
                             }
                         },
