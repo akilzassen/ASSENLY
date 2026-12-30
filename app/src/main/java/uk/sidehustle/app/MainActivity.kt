@@ -167,6 +167,26 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
     var awaitingEmailConfirmation by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    var currentUserId by remember { mutableStateOf<String?>(null) }
+    var conversations by remember { mutableStateOf<List<MarketplaceBackend.ConversationRecord>>(emptyList()) }
+    var activeConversationId by remember { mutableStateOf<String?>(null) }
+    var conversationMessages by remember { mutableStateOf<List<MarketplaceBackend.MessageRecord>>(emptyList()) }
+
+    suspend fun refreshRemoteListings() {
+        val remote = MarketplaceBackend.loadActiveListings()
+        listings = remote.map { row ->
+            val photoUrls = row.id?.let { MarketplaceBackend.loadListingImageUrls(it) }.orEmpty()
+            Listing(row.title, row.category, row.priceLabel, row.locationName,
+                "SIDEHUSTLE seller", row.description, row.listingType == "service",
+                imageUris = photoUrls, id = row.id, isTrade = row.listingType == "swap")
+        }
+    }
+
+    suspend fun refreshAccountData() {
+        currentUserId = MarketplaceBackend.currentUserId()
+        saved = MarketplaceBackend.loadFavouriteIds()
+        conversations = MarketplaceBackend.loadConversations()
+    }
     LaunchedEffect(authVerified) {
         if (authVerified) {
             try {
@@ -178,11 +198,8 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                     showAccount = false
                     tab = 0
                     message = "Email verified successfully. Your account is ready."
-                    val remote = MarketplaceBackend.loadActiveListings()
-                    listings = remote.map { row ->
-                        Listing(row.title, row.category, row.priceLabel, row.locationName,
-                            "SIDEHUSTLE seller", row.description, row.listingType == "service", id = row.id, isTrade = row.listingType == "swap")
-                    }
+                    refreshRemoteListings()
+                    refreshAccountData()
                 }
             } catch (e: Exception) {
                 message = "Email verified, but marketplace refresh failed. Please reopen Explore."
@@ -220,18 +237,38 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                 email = SideHustleSupabase.client.auth.currentUserOrNull()?.email ?: ""
                 name = email.substringBefore("@").ifBlank { "Member" }
             }
-            val remote = MarketplaceBackend.loadActiveListings()
-            if (remote.isNotEmpty()) {
-                listings = remote.map { row ->
-                    Listing(row.title, row.category, row.priceLabel, row.locationName,
-                        "SIDEHUSTLE seller", row.description, row.listingType == "service", id = row.id, isTrade = row.listingType == "swap")
-                }
-            } else if (userId != null) {
-                listings = emptyList()
+            if (userId != null) {
+                refreshRemoteListings()
+                refreshAccountData()
+            } else {
+                val remote = MarketplaceBackend.loadActiveListings()
+                if (remote.isNotEmpty()) refreshRemoteListings()
             }
         } catch (e: Exception) {
             message = "Online marketplace unavailable: ${e.message ?: "check connection"}"
         }
+    }
+    LaunchedEffect(signedIn) {
+        if (signedIn) {
+            try { refreshAccountData() }
+            catch (e: Exception) { message = "Could not load your saved items and messages: ${e.message ?: "please retry"}" }
+        } else {
+            currentUserId = null
+            saved = emptySet()
+            conversations = emptyList()
+            activeConversationId = null
+            conversationMessages = emptyList()
+        }
+    }
+    LaunchedEffect(activeConversationId) {
+        val conversationId = activeConversationId
+        if (conversationId != null) {
+            while (true) {
+                try { conversationMessages = MarketplaceBackend.loadMessages(conversationId) }
+                catch (e: Exception) { message = "Could not refresh messages: ${e.message ?: "connection issue"}" }
+                kotlinx.coroutines.delay(5000)
+            }
+        } else conversationMessages = emptyList()
     }
     var locationLabel by remember { mutableStateOf("Location not set") }
     var currentCoordinates by remember { mutableStateOf<Pair<Double, Double>?>(null) }
@@ -389,8 +426,8 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                                     signedIn = true
                                     name = name.ifBlank { email.substringBefore("@") }
                                     showAccount = false
-                                    val remote = MarketplaceBackend.loadActiveListings()
-                                    listings = remote.map { row -> Listing(row.title, row.category, row.priceLabel, row.locationName, "SIDEHUSTLE seller", row.description, row.listingType == "service", id = row.id, isTrade = row.listingType == "swap") }
+                                    refreshRemoteListings()
+                                    refreshAccountData()
                                     message = "Signed in. You are connected to the shared marketplace."
                                 } catch (e: Exception) {
                                     val detail = e.message ?: "check your details"
