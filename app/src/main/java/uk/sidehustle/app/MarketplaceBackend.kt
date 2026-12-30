@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import io.github.jan.supabase.gotrue.providers.builtin.Email
 import io.github.jan.supabase.gotrue.auth
+import io.github.jan.supabase.gotrue.OtpType
 import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.postgrest.from
 import kotlinx.serialization.SerialName
@@ -44,6 +45,15 @@ object MarketplaceBackend {
             this.password = password
             data = buildJsonObject { put("display_name", displayName.trim()) }
         }
+    }
+
+    suspend fun resendConfirmationEmail(email: String) {
+        require(email.trim().contains("@")) { "Enter a valid email address." }
+        client.auth.resendEmail(
+            type = OtpType.Email.SIGNUP,
+            email = email.trim(),
+            redirectUrl = "sidehustleuk://auth-callback"
+        )
     }
 
     suspend fun signIn(email: String, password: String) {
