@@ -71,7 +71,8 @@ object MarketplaceBackend {
         category: String,
         isService: Boolean,
         priceLabel: String,
-        location: String
+        location: String,
+        isTrade: Boolean = false
     ): String {
         val userId = currentUserId() ?: error("Sign in before publishing a listing.")
         val numericPrice = Regex("\\d+(?:\\.\\d{1,2})?")
@@ -86,7 +87,7 @@ object MarketplaceBackend {
             title = title.trim(),
             description = description.trim(),
             category = category,
-            listingType = if (isService) "service" else "item",
+            listingType = if (isService) "service" else if (isTrade) "swap" else "item",
             pricePence = numericPrice,
             priceLabel = priceLabel.trim(),
             locationName = location.trim()
