@@ -181,26 +181,51 @@ object MarketplaceBackend {
         isTrade: Boolean = false
     ): String {
         val userId = currentUserId() ?: error("Sign in before publishing a listing.")
+        val cleanTitle = title.trim()
+        val cleanCategory = category.trim()
+        val cleanPrice = priceLabel.trim()
+        val cleanLocation = location.trim()
+        require(cleanTitle.length in 3..120) { "Enter a listing title between 3 and 120 characters." }
+        require(cleanCategory.isNotBlank()) { "Choose a category for your listing." }
+        require(cleanPrice.isNotBlank()) { "Add a price, rate or trade description." }
+        require(cleanLocation.isNotBlank()) { "Add your town or area." }
         val numericPrice = Regex("\\d+(?:\\.\\d{1,2})?")
-            .find(priceLabel.replace(",", ""))
+            .find(cleanPrice.replace(",", ""))
             ?.value
             ?.toBigDecimalOrNull()
             ?.multiply(java.math.BigDecimal(100))
             ?.toInt()
-        val record = ListingRecord(
-            id = UUID.randomUUID().toString(),
+        val id = UUID.randomUUID().toString()
+        val record = NewListingRecord(
+            id = id,
             sellerId = userId,
-            title = title.trim(),
+            title = cleanTitle,
             description = description.trim(),
-            category = category,
+            category = cleanCategory,
             listingType = if (isService) "service" else if (isTrade) "swap" else "item",
             pricePence = numericPrice,
-            priceLabel = priceLabel.trim(),
-            locationName = location.trim()
+            priceLabel = cleanPrice,
+            locationName = cleanLocation
         )
+        // Omit read-only nullable fields so Postgres can apply defaults.
         client.from("listings").insert(record)
-        return record.id!!
+        return id
     }
+
+    @Serializable
+    data class NewListingRecord(
+        val id: String,
+        @SerialName("seller_id") val sellerId: String,
+        val title: String,
+        val description: String,
+        val category: String,
+        @SerialName("listing_type") val listingType: String,
+        @SerialName("price_pence") val pricePence: Int?,
+        @SerialName("price_label") val priceLabel: String,
+        @SerialName("location_name") val locationName: String,
+        val status: String = "active",
+        @SerialName("offers_enabled") val offersEnabled: Boolean = false
+    )
 
     @Serializable
     data class ListingImageRecord(
