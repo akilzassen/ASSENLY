@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import io.github.jan.supabase.gotrue.providers.builtin.Email
 import io.github.jan.supabase.gotrue.auth
-import io.github.jan.supabase.gotrue.OtpType
 import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.postgrest.from
 import kotlinx.serialization.SerialName
@@ -49,11 +48,33 @@ object MarketplaceBackend {
 
     suspend fun resendConfirmationEmail(email: String) {
         require(email.trim().contains("@")) { "Enter a valid email address." }
-        client.auth.resendEmail(
-            type = OtpType.Email.SIGNUP,
-            email = email.trim(),
-            redirectUrl = "sidehustleuk://auth-callback"
-        )
+        withContext(Dispatchers.IO) {
+            val endpoint = java.net.URL("${BuildConfig.SUPABASE_URL}/auth/v1/resend")
+            val connection = (endpoint.openConnection() as java.net.HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 20000
+                readTimeout = 30000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            }
+            try {
+                val payload = org.json.JSONObject()
+                    .put("type", "signup")
+                    .put("email", email.trim())
+                    .put("options", org.json.JSONObject().put("emailRedirectTo", "sidehustleuk://auth-callback"))
+                connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (code !in 200..299) {
+                    val detail = try { org.json.JSONObject(response).optString("msg").ifBlank { org.json.JSONObject(response).optString("message") } } catch (_: Exception) { "" }
+                    error(detail.ifBlank { "Email service returned HTTP $code." })
+                }
+            } finally {
+                connection.disconnect()
+            }
+        }
     }
 
     suspend fun signIn(email: String, password: String) {
