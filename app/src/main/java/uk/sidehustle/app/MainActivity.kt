@@ -69,16 +69,19 @@ private val starterListings = listOf(
 class MainActivity : ComponentActivity() {
     private val authVerified = mutableStateOf(false)
     private val paypalReturnOrderId = mutableStateOf<String?>(null)
+    private val paypalSellerReturn = mutableStateOf<Pair<String, String>?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SideHustleSupabase.client.handleDeeplinks(intent) {
             authVerified.value = true
         }
-        if (intent.data?.host == "paypal-return") {
-            paypalReturnOrderId.value = intent.data?.getQueryParameter("orderId")
+        if (intent.data?.host == "paypal-return") paypalReturnOrderId.value = intent.data?.getQueryParameter("orderId")
+        if (intent.data?.host == "paypal-seller-return") {
+            val data = intent.data
+            paypalSellerReturn.value = Pair(data?.getQueryParameter("merchantIdInPayPal").orEmpty(), data?.getQueryParameter("permissionsGranted").orEmpty())
         }
-        setContent { MarketplaceApp(authVerified.value, paypalReturnOrderId.value) }
+        setContent { MarketplaceApp(authVerified.value, paypalReturnOrderId.value, paypalSellerReturn.value) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -87,14 +90,16 @@ class MainActivity : ComponentActivity() {
         SideHustleSupabase.client.handleDeeplinks(intent) {
             authVerified.value = true
         }
-        if (intent.data?.host == "paypal-return") {
-            paypalReturnOrderId.value = intent.data?.getQueryParameter("orderId")
+        if (intent.data?.host == "paypal-return") paypalReturnOrderId.value = intent.data?.getQueryParameter("orderId")
+        if (intent.data?.host == "paypal-seller-return") {
+            val data = intent.data
+            paypalSellerReturn.value = Pair(data?.getQueryParameter("merchantIdInPayPal").orEmpty(), data?.getQueryParameter("permissionsGranted").orEmpty())
         }
     }
 }
 
 @Composable
-private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?) {
+private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, paypalSellerReturn: Pair<String, String>?) {
     var tab by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("All") }
@@ -139,6 +144,17 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?) 
                 checkoutListing = null
             } catch (e: Exception) {
                 message = "PayPal payment could not be confirmed: ${e.message ?: "please contact support"}"
+            }
+        }
+    }
+    LaunchedEffect(paypalSellerReturn) {
+        val sellerReturn = paypalSellerReturn
+        if (sellerReturn != null && sellerReturn.first.isNotBlank()) {
+            try {
+                val active = MarketplaceBackend.completePayPalSellerOnboarding(sellerReturn.first, sellerReturn.second)
+                message = if (active) "Your PayPal seller account is connected and ready." else "PayPal connection received. Final activation is pending."
+            } catch (e: Exception) {
+                message = "Could not verify PayPal seller account: ${e.message ?: "please try again"}"
             }
         }
     }
@@ -317,7 +333,20 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?) 
                         })
                         3 -> InboxScreen()
                         4 -> SavedScreen(listings.filter { it.title in saved }, { selected = it })
-                        else -> ProfileScreen(signedIn, name, email, saved.size, listings.count { it.seller == name }, { showAccount = true }, { tab = 1; category = "All" })
+                        else -> ProfileScreen(signedIn, name, email, saved.size, listings.count { it.seller == name }, { showAccount = true }, { tab = 1; category = "All" }, {
+                            if (!signedIn) { showAccount = true; message = "Sign in before connecting your seller account." }
+                            else {
+                                authBusy = true
+                                scope.launch {
+                                    try {
+                                        val url = MarketplaceBackend.startPayPalSellerOnboarding()
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                                        message = "Complete PayPal seller onboarding, then return to SIDEHUSTLE UK."
+                                    } catch (e: Exception) { message = "Could not start PayPal seller setup: ${e.message ?: "please try again"}" }
+                                    finally { authBusy = false }
+                                }
+                            }
+                        })
                     }
                 }
                 if (message.isNotBlank()) {
@@ -579,6 +608,7 @@ private fun ProfileScreen(signedIn: Boolean, name: String, email: String, savedC
         ProfileRow("My listings", "$listingCount listings", Icons.Default.Inventory, onListings)
         ProfileRow("Saved items", "$savedCount saved", Icons.Default.Favorite, {})
         ProfileRow("Purchases & orders", "Order history", Icons.Default.ReceiptLong, {})
+        ProfileRow("Connect PayPal", "Set up seller payments and payouts", Icons.Default.AccountBalanceWallet, onConnectPayPal)
         ProfileRow("Seller profile", "Services, ratings and reviews", Icons.Default.Storefront, {})
         Text("Account security, verified profiles, ratings and reviews will be enabled with online account services.", color = Muted, fontSize = 11.sp)
     }
