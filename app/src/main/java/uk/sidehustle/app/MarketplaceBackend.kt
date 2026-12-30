@@ -184,6 +184,22 @@ object MarketplaceBackend {
         return PayPalCheckoutStart(orderId, approvalUrl)
     }
 
+
+    suspend fun startPayPalSellerOnboarding(): String {
+        val result = callPaymentFunction("paypal-seller-onboarding", org.json.JSONObject())
+        val url = result.optString("actionUrl")
+        require(url.startsWith("https://")) { "PayPal did not return a valid seller setup link." }
+        return url
+    }
+
+    suspend fun completePayPalSellerOnboarding(merchantId: String, permissionsGranted: String): Boolean {
+        val result = callPaymentFunction(
+            "paypal-seller-complete",
+            org.json.JSONObject().put("merchantId", merchantId).put("permissionsGranted", permissionsGranted)
+        )
+        return result.optBoolean("active", false)
+    }
+
     suspend fun capturePayPalOrder(orderId: String): Boolean {
         val result = callPaymentFunction(
             "paypal-capture-order",
