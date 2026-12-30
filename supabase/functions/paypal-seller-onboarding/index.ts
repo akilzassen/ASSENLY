@@ -26,7 +26,7 @@ Deno.serve(async(req)=>{
      integration_method:"PAYPAL",integration_type:"THIRD_PARTY",
      third_party_details:{features:["PAYMENT","REFUND","PARTNER_FEE","DELAY_FUNDS_DISBURSEMENT"]}
     }}}],
-    products:["PPCP"],
+    products:["EXPRESS_CHECKOUT"],
     legal_consents:[{type:"SHARE_DATA_CONSENT",granted:true}],
     partner_config_override:{return_url:"https://qhxijnrnbnuxbymgeaqx.supabase.co/functions/v1/paypal-seller-return",return_url_description:"Return to SIDEHUSTLE UK"}
    })
