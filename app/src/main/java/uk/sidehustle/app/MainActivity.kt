@@ -715,7 +715,7 @@ private fun ListingDetail(listing: Listing, saved: Boolean, onSave: () -> Unit, 
             Button(onClick = onMessage, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Chat, null); Spacer(Modifier.width(5.dp)); Text("Message") }
         }
         Button(onClick = onBuy, modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) { Icon(Icons.Default.Lock, null); Spacer(Modifier.width(8.dp)); Text("Buy now") }
-        Text("PayPal checkout is being connected. Seller must have an approved PayPal payout account.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+        Text("PayPal checkout requires the seller to have a connected and activated PayPal payout account.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -838,8 +838,8 @@ private fun PostListingScreen(onCancel: () -> Unit, currentLocationReady: Boolea
             }
             Text("DESCRIPTION", color = Muted, fontSize = 10.sp)
             OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth().height(120.dp), placeholder = { Text("Describe condition, details, availability or what is included…") })
-            Text("Photos are currently attached to this device preview. Shared online photo storage will be connected before public launch.", color = Muted, fontSize = 11.sp)
-            Button(onClick = { if (title.isNotBlank() && price.isNotBlank() && location.isNotBlank()) onPublish(title, category, price, location, description, service, trade, selectedPhotos, showApproximateOnMap) }, enabled = title.isNotBlank() && price.isNotBlank() && location.isNotBlank() && (!showApproximateOnMap || currentLocationReady), modifier = Modifier.fillMaxWidth()) { Text("Preview listing") }
+            Text("Your selected photos are uploaded to secure SideHustle storage when you publish.", color = Muted, fontSize = 11.sp)
+            Button(onClick = { if (title.isNotBlank() && price.isNotBlank() && location.isNotBlank()) onPublish(title, category, price, location, description, service, trade, selectedPhotos, showApproximateOnMap) }, enabled = title.isNotBlank() && price.isNotBlank() && location.isNotBlank() && (!showApproximateOnMap || currentLocationReady), modifier = Modifier.fillMaxWidth()) { Text("Publish listing") }
             TextButton(onClick = onCancel) { Text("Cancel") }
         }
     }
@@ -886,7 +886,7 @@ private fun ProfileScreen(signedIn: Boolean, name: String, email: String, savedC
         ProfileRow("Purchases & orders", "Order history", Icons.Default.ReceiptLong, {})
         ProfileRow("Connect PayPal", "Set up seller payments and payouts", Icons.Default.AccountBalanceWallet, onConnectPayPal)
         ProfileRow("Seller profile", "Services, ratings and reviews", Icons.Default.Storefront, {})
-        Text("Account security, verified profiles, ratings and reviews will be enabled with online account services.", color = Muted, fontSize = 11.sp)
+        Text("Messaging, order history and profile verification are still being completed. Payment activation depends on provider approval.", color = Muted, fontSize = 11.sp)
     }
 }
 
