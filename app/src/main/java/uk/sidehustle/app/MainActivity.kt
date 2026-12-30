@@ -109,15 +109,6 @@ private data class Listing(
     val sellerId: String? = null
 )
 
-private val starterListings = listOf(
-    Listing("Apple iPhone 13 · 128GB", "Electronics", "£245", "Enfield, London", "MobileHub", "Good condition, fully working and ready for collection.", imageUrl = "https://images.unsplash.com/photo-1592750475338-74b7b21085ab?w=900"),
-    Listing("IKEA desk and chair set", "Home & Garden", "£55", "Waltham Cross", "Sam R.", "Desk and chair bundle. Collection preferred.", imageUrl = "https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?w=900"),
-    Listing("PlayStation 5 controller", "Gaming", "£32", "Edmonton, London", "Jay", "Official wireless controller, tested and working.", imageUrl = "https://images.unsplash.com/photo-1606144042614-b2417e99c4e3?w=900"),
-    Listing("Flat-pack furniture assembly", "Home services", "From £25", "North London", "FixRight Services", "Reliable furniture assembly. Message with the item and area.", true, "https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=900"),
-    Listing("Garden tidy-up and lawn care", "Garden services", "From £30", "Enfield", "GreenHands", "One-off garden tidy-ups and regular maintenance.", true, "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=900"),
-    Listing("Beginner maths tutoring", "Tutoring", "£20 / hour", "Online / North London", "Aisha T.", "Friendly one-to-one tutoring for school-age students.", true, "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=900")
-)
-
 class MainActivity : ComponentActivity() {
     private val authVerified = mutableStateOf(false)
     private val paypalReturnOrderId = mutableStateOf<String?>(null)
@@ -155,7 +146,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
     var tab by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("All") }
-    var listings by remember { mutableStateOf(starterListings) }
+    var listings by remember { mutableStateOf(emptyList<Listing>()) }
     var saved by remember { mutableStateOf(setOf<String>()) }
     var selected by remember { mutableStateOf<Listing?>(null) }
     var checkoutListing by remember { mutableStateOf<Listing?>(null) }
@@ -238,13 +229,8 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                 email = SideHustleSupabase.client.auth.currentUserOrNull()?.email ?: ""
                 name = email.substringBefore("@").ifBlank { "Member" }
             }
-            if (userId != null) {
-                refreshRemoteListings()
-                refreshAccountData()
-            } else {
-                val remote = MarketplaceBackend.loadActiveListings()
-                if (remote.isNotEmpty()) refreshRemoteListings()
-            }
+            refreshRemoteListings()
+            if (userId != null) refreshAccountData()
         } catch (e: Exception) {
             message = "Online marketplace unavailable: ${e.message ?: "check connection"}"
         }
