@@ -190,7 +190,7 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
                 emptyMap()
             }
             listings = remote.map { row ->
-                val photoUrls = photosByListing[row.id].orEmpty()
+                val photoUrls = row.id?.let { photosByListing[it] }.orEmpty()
                 Listing(row.title, row.category, row.priceLabel, row.locationName,
                     "SIDEHUSTLE seller", row.description, row.listingType == "service",
                     imageUris = photoUrls, id = row.id, isTrade = row.listingType == "swap", sellerId = row.sellerId)
