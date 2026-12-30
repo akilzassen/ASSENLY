@@ -1192,6 +1192,37 @@ private fun ConversationScreen(
 }
 
 @Composable
+private fun NotificationScreen(
+    notifications: List<MarketplaceBackend.NotificationRecord>,
+    onBack: () -> Unit,
+    onRead: (String) -> Unit
+) {
+    LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Text("Notifications", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text("Messages, trade offers and service requests.", color = Muted)
+            Text("‹  Back", color = Lime, modifier = Modifier.sideHustleClickable { onBack() }.padding(top = 8.dp))
+        }
+        if (notifications.isEmpty()) item { Text("You are all caught up. New activity will appear here.", color = Muted, modifier = Modifier.padding(18.dp)) }
+        items(notifications, key = { it.id }) { notification ->
+            Surface(
+                color = if (notification.readAt == null) Color(0xFFEAF5EE) else Panel,
+                shape = RoundedCornerShape(15.dp),
+                modifier = Modifier.fillMaxWidth().sideHustleClickable { if (notification.readAt == null) onRead(notification.id) }
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(notification.title, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        if (notification.readAt == null) Surface(color = Lime, shape = RoundedCornerShape(50.dp), modifier = Modifier.size(8.dp)) {}
+                    }
+                    if (notification.body.isNotBlank()) Text(notification.body, color = Muted, fontSize = 12.sp)
+                    Text(notification.kind.replace('_', ' '), color = Muted, fontSize = 10.sp)
+                }
+            }
+        }
+    }
+}
+@Composable
 private fun ActivityScreen(
     tradeOffers: List<MarketplaceBackend.TradeOfferView>,
     serviceBookings: List<MarketplaceBackend.ServiceBookingView>,
