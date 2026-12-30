@@ -502,7 +502,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                                 message = "Sign in to message this seller."
                                 showAccount = true
                             } else if (item.id.isNullOrBlank()) {
-                                message = "This sample listing is not connected to a seller account yet."
+                                message = "This listing is not connected to a seller account yet."
                             } else {
                                 authBusy = true
                                 scope.launch {
@@ -595,7 +595,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                                             val path = MarketplaceBackend.uploadListingPhoto(context, id, android.net.Uri.parse(uri))
                                             MarketplaceBackend.attachListingPhoto(id, path, index)
                                         }
-                                        listings = listOf(Listing(title, cat, price, location, name, desc, service, imageUris = imageUris, id = id, isTrade = trade)) + listings
+                                        refreshRemoteListings()
                                         tab = 1
                                         message = if (showApproximateOnMap && currentCoordinates == null) "Listing published. Use your location in Explore first, then edit the listing location to add its map pin." else "Listing published to the shared marketplace."
                                     } catch (e: Exception) { message = "Could not publish listing: ${e.message ?: "please try again"}" }
@@ -664,8 +664,21 @@ private fun HomeScreen(listings: List<Listing>, query: String, onQuery: (String)
             }
         }
         item { SectionHeading("Popular near you", "EXPLORE", onExplore) }
-        items(listings.take(5)) { ListingCard(it, onOpen) }
-        item { Text("Discover more listings and local services. New adverts can be posted from Sell.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 12.dp)) }
+        if (listings.isEmpty()) {
+            item {
+                Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.Storefront, null, tint = Lime, modifier = Modifier.size(34.dp))
+                        Text("Be one of the first sellers", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("There are no live listings yet. Post the first item, trade or service and help start the marketplace.", color = Muted, fontSize = 12.sp)
+                        Button(onClick = onSell, modifier = Modifier.fillMaxWidth()) { Text("Create the first listing") }
+                    }
+                }
+            }
+        } else {
+            items(listings.take(5)) { ListingCard(it, onOpen) }
+        }
+        item { Text("Only genuine listings published by members appear here.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 12.dp)) }
     }
 }
 
