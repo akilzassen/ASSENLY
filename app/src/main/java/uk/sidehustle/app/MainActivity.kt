@@ -313,18 +313,18 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                     else -> when (tab) {
                         0 -> HomeScreen(listings, query, { query = it }, { selected = it }, { tab = 1 }, { showPost = true }, locationLabel, locateUser)
                         1 -> ExploreScreen(listings, query, { query = it }, category, { category = it }, { selected = it })
-                        2 -> PostListingScreen(onCancel = { tab = 0 }, onPublish = { title, cat, price, location, desc, service, imageUris ->
+                        2 -> PostListingScreen(onCancel = { tab = 0 }, onPublish = { title, cat, price, location, desc, service, trade, imageUris ->
                             if (!signedIn) { showAccount = true; message = "Sign in or create an account to publish." }
                             else {
                                 authBusy = true
                                 scope.launch {
                                     try {
-                                        val id = MarketplaceBackend.publishListing(title, desc, cat, service, price, location)
+                                        val id = MarketplaceBackend.publishListing(title, desc, cat, service, price, location, trade)
                                         imageUris.forEachIndexed { index, uri ->
                                             val path = MarketplaceBackend.uploadListingPhoto(context, id, android.net.Uri.parse(uri))
                                             MarketplaceBackend.attachListingPhoto(id, path, index)
                                         }
-                                        listings = listOf(Listing(title, cat, price, location, name, desc, service, imageUris = imageUris, isTrade = trade)) + listings
+                                        listings = listOf(Listing(title, cat, price, location, name, desc, service, imageUris = imageUris, id = id, isTrade = trade)) + listings
                                         tab = 1
                                         message = "Listing published to the shared marketplace."
                                     } catch (e: Exception) { message = "Could not publish listing: ${e.message ?: "please try again"}" }
