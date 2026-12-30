@@ -96,6 +96,82 @@ object MarketplaceBackend {
             limit(50)
         }.decodeList()
 
+    data class NearbyMapPin(
+        val listingId: String,
+        val latitude: Double,
+        val longitude: Double,
+        val approximateDistanceMiles: Double
+    )
+
+    private suspend fun authenticatedRestRequest(path: String, method: String, body: org.json.JSONObject): String =
+        withContext(Dispatchers.IO) {
+            val accessToken = client.auth.currentAccessTokenOrNull()
+                ?: error("Sign in to use nearby marketplace locations.")
+            val endpoint = java.net.URL("${BuildConfig.SUPABASE_URL}/rest/v1/$path")
+            val connection = (endpoint.openConnection() as java.net.HttpURLConnection).apply {
+                requestMethod = method
+                connectTimeout = 20000
+                readTimeout = 30000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+                setRequestProperty("Authorization", "Bearer $accessToken")
+                setRequestProperty("Prefer", "return=minimal")
+            }
+            try {
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (code !in 200..299) {
+                    val detail = try {
+                        val json = org.json.JSONObject(response)
+                        json.optString("message").ifBlank { json.optString("hint") }
+                    } catch (_: Exception) { "" }
+                    error(detail.ifBlank { "Marketplace location service returned HTTP $code." })
+                }
+                response
+            } finally {
+                connection.disconnect()
+            }
+        }
+
+    suspend fun savePrivateListingLocation(listingId: String, latitude: Double, longitude: Double) {
+        require(latitude in -90.0..90.0 && longitude in -180.0..180.0) { "Invalid map location." }
+        authenticatedRestRequest(
+            "listing_locations?on_conflict=listing_id",
+            "POST",
+            org.json.JSONObject()
+                .put("listing_id", listingId)
+                .put("seller_id", currentUserId())
+                .put("latitude", latitude)
+                .put("longitude", longitude)
+        )
+    }
+
+    suspend fun loadNearbyMapPins(latitude: Double, longitude: Double, radiusMeters: Double = 25000.0): List<NearbyMapPin> {
+        require(latitude in -90.0..90.0 && longitude in -180.0..180.0) { "Invalid search location." }
+        val response = authenticatedRestRequest(
+            "rpc/nearby_listing_map_pins",
+            "POST",
+            org.json.JSONObject()
+                .put("p_latitude", latitude)
+                .put("p_longitude", longitude)
+                .put("p_radius_meters", radiusMeters)
+        )
+        val array = org.json.JSONArray(response)
+        return (0 until array.length()).mapNotNull { index ->
+            val row = array.optJSONObject(index) ?: return@mapNotNull null
+            val id = row.optString("listing_id")
+            if (id.isBlank()) null else NearbyMapPin(
+                listingId = id,
+                latitude = row.optDouble("map_latitude"),
+                longitude = row.optDouble("map_longitude"),
+                approximateDistanceMiles = row.optDouble("approximate_distance_miles")
+            )
+        }
+    }
+
     suspend fun publishListing(
         title: String,
         description: String,
