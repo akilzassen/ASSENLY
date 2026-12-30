@@ -141,4 +141,55 @@ object MarketplaceBackend {
         client.storage.from("listing-photos").upload(path, bytes)
         return path
     }
+
+    data class PayPalCheckoutStart(val orderId: String, val approvalUrl: String)
+
+    private suspend fun callPaymentFunction(functionName: String, payload: org.json.JSONObject): org.json.JSONObject =
+        withContext(Dispatchers.IO) {
+            val accessToken = client.auth.currentAccessTokenOrNull()
+                ?: error("Your session has expired. Please sign in again.")
+            val endpoint = java.net.URL("${BuildConfig.SUPABASE_URL}/functions/v1/$functionName")
+            val connection = (endpoint.openConnection() as java.net.HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 20000
+                readTimeout = 30000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+                setRequestProperty("Authorization", "Bearer $accessToken")
+            }
+            try {
+                connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val json = if (response.isBlank()) org.json.JSONObject() else org.json.JSONObject(response)
+                if (code !in 200..299) error(json.optString("error").ifBlank { "Payment service returned HTTP $code." })
+                json
+            } finally {
+                connection.disconnect()
+            }
+        }
+
+    suspend fun createPayPalOrder(listingId: String): PayPalCheckoutStart {
+        val result = callPaymentFunction(
+            "paypal-create-order",
+            org.json.JSONObject().put("listingId", listingId)
+        )
+        val orderId = result.optString("orderId")
+        val approvalUrl = result.optString("approvalUrl")
+        require(orderId.isNotBlank() && approvalUrl.startsWith("https://")) {
+            "PayPal did not return a valid approval link."
+        }
+        return PayPalCheckoutStart(orderId, approvalUrl)
+    }
+
+    suspend fun capturePayPalOrder(orderId: String): Boolean {
+        val result = callPaymentFunction(
+            "paypal-capture-order",
+            org.json.JSONObject().put("orderId", orderId)
+        )
+        return result.optBoolean("success", false)
+    }
+
 }
