@@ -154,7 +154,7 @@ private fun MarketplaceApp(authVerified: Boolean) {
             }
         } else message = "Location permission was declined. You can still browse the marketplace."
     }
-    val locateUser = {
+    val locateUser: () -> Unit = {
         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (fine || coarse) {
