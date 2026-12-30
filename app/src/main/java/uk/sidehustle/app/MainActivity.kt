@@ -223,7 +223,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
         val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (fine || coarse) {
             scope.launch {
-                val coords = withContext(Dispatchers.IO) { readLastKnownCoordinates(context) }
+                val coords = withContext(Dispatchers.IO) { requestCurrentCoordinates(context) }
                 currentCoordinates = coords
                 locationLabel = withContext(Dispatchers.IO) {
                     readApproximateArea(context) ?: "Location unavailable · turn on device location"
@@ -578,7 +578,7 @@ private fun NearbyListingsMap(
             properties = MapProperties(isMyLocationEnabled = hasLocationPermission),
             uiSettings = MapUiSettings(myLocationButtonEnabled = false, zoomControlsEnabled = true)
         ) {
-            pins.forEach { pin ->
+            pins.filter { pin -> listings.any { listing -> listing.id == pin.listingId } }.forEach { pin ->
                 Marker(
                     state = MarkerState(position = LatLng(pin.latitude, pin.longitude)),
                     title = "Approximate listing area",
