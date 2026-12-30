@@ -167,6 +167,8 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
     var tradeOffers by remember { mutableStateOf<List<MarketplaceBackend.TradeOfferView>>(emptyList()) }
     var serviceBookings by remember { mutableStateOf<List<MarketplaceBackend.ServiceBookingView>>(emptyList()) }
     var orders by remember { mutableStateOf<List<MarketplaceBackend.OrderView>>(emptyList()) }
+    var notifications by remember { mutableStateOf<List<MarketplaceBackend.NotificationRecord>>(emptyList()) }
+    var showNotifications by remember { mutableStateOf(false) }
 
     suspend fun refreshRemoteListings() {
         val remote = MarketplaceBackend.loadActiveListings()
@@ -185,6 +187,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
         tradeOffers = MarketplaceBackend.loadTradeOffers()
         serviceBookings = MarketplaceBackend.loadServiceBookings()
         orders = MarketplaceBackend.loadMyOrders()
+        notifications = MarketplaceBackend.loadNotifications()
     }
     LaunchedEffect(authVerified) {
         if (authVerified) {
@@ -253,6 +256,8 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
             tradeOffers = emptyList()
             serviceBookings = emptyList()
             orders = emptyList()
+            notifications = emptyList()
+            showNotifications = false
             activeConversationId = null
             conversationMessages = emptyList()
         }
@@ -352,9 +357,20 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                         Icon(if (soundEnabled) Icons.Default.VolumeUp else Icons.Default.VolumeOff, contentDescription = if (soundEnabled) "Turn sounds off" else "Turn sounds on", tint = Lime)
                     }
                     IconButton(onClick = { tapFeedback(); tab = 5 }) { Icon(Icons.Default.AccountCircle, contentDescription = "Account", tint = Lime) }
+                    IconButton(onClick = {
+                        tapFeedback()
+                        if (!signedIn) { showAccount = true; message = "Sign in to view notifications." }
+                        else {
+                            showNotifications = true
+                            scope.launch { try { notifications = MarketplaceBackend.loadNotifications() } catch (e: Exception) { message = e.message ?: "Could not load notifications" } }
+                        }
+                    }) {
+                        Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = Lime)
+                    }
                 }
 
                 val activeScreen = when {
+                    showNotifications -> "notifications"
                     showActivity -> "activity"
                     showPost && !showAccount && !awaitingEmailConfirmation -> "post"
                     awaitingEmailConfirmation -> "email-confirmation"
@@ -399,6 +415,18 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                             }
                         }
                     })
+                    showNotifications -> NotificationScreen(
+                        notifications = notifications,
+                        onBack = { showNotifications = false },
+                        onRead = { id ->
+                            scope.launch {
+                                try {
+                                    MarketplaceBackend.markNotificationRead(id)
+                                    notifications = MarketplaceBackend.loadNotifications()
+                                } catch (e: Exception) { message = "Could not update notification: " + (e.message ?: "please retry") }
+                            }
+                        }
+                    )
                     showActivity -> ActivityScreen(
                         tradeOffers = tradeOffers,
                         serviceBookings = serviceBookings,
