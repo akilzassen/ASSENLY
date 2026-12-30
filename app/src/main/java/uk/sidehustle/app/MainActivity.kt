@@ -235,7 +235,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                 }
 
                 when {
-                    showPost -> PostListingScreen(onCancel = { showPost = false }, onPublish = { title, cat, price, location, desc, service, trade, imageUris ->
+                    showPost && !showAccount && !awaitingEmailConfirmation -> PostListingScreen(onCancel = { showPost = false }, onPublish = { title, cat, price, location, desc, service, trade, imageUris ->
                         if (!signedIn) {
                             message = "Create an account or sign in before publishing."
                             showAccount = true
