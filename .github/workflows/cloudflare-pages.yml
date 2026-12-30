@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: cloudflare-pages-production
+  cancel-in-progress: true
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -27,7 +31,7 @@ jobs:
           MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
         run: |
           if [ -z "$MAPS_API_KEY" ]; then echo "GOOGLE_MAPS_API_KEY is missing. Add it in GitHub Actions secrets."; exit 1; fi
-          node -e 'require("fs").writeFileSync("website/maps-config.js", "window.SIDEHUSTLE_MAPS_KEY = " + JSON.stringify(process.env.MAPS_API_KEY) + ";\\n")'
+          node -e 'require("fs").writeFileSync("website/maps-config.js", "window.SIDEHUSTLE_MAPS_KEY = " + JSON.stringify(process.env.MAPS_API_KEY) + ";\n")'
           node --check website/maps-config.js
       - name: Ensure Cloudflare Pages project exists
         uses: cloudflare/wrangler-action@v3
