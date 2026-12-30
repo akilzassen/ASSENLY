@@ -328,6 +328,45 @@ object MarketplaceBackend {
             limit(200)
         }.decodeList()
 
+    @Serializable
+    data class TradeOfferRecord(
+        @SerialName("listing_id") val listingId: String,
+        @SerialName("proposer_id") val proposerId: String,
+        @SerialName("owner_id") val ownerId: String,
+        @SerialName("offered_listing_id") val offeredListingId: String? = null,
+        @SerialName("cash_adjustment_pence") val cashAdjustmentPence: Int = 0,
+        val message: String = "",
+        val status: String = "pending"
+    )
+
+    @Serializable
+    data class ServiceBookingRecord(
+        @SerialName("listing_id") val listingId: String,
+        @SerialName("customer_id") val customerId: String,
+        @SerialName("provider_id") val providerId: String,
+        @SerialName("customer_message") val customerMessage: String = "",
+        val status: String = "requested"
+    )
+
+    suspend fun createTradeOffer(listingId: String, ownerId: String, cashAdjustmentPence: Int, message: String) {
+        val proposerId = currentUserId() ?: error("Sign in to make a trade offer.")
+        require(proposerId != ownerId) { "You cannot make an offer on your own listing." }
+        require(cashAdjustmentPence >= 0) { "Cash adjustment cannot be negative." }
+        require(message.length <= 2000) { "Your offer message is too long." }
+        client.from("trade_offers").insert(
+            TradeOfferRecord(listingId, proposerId, ownerId, cashAdjustmentPence = cashAdjustmentPence, message = message.trim())
+        )
+    }
+
+    suspend fun requestServiceBooking(listingId: String, providerId: String, message: String) {
+        val customerId = currentUserId() ?: error("Sign in to request a service.")
+        require(customerId != providerId) { "You cannot book your own service." }
+        require(message.length <= 2000) { "Your booking message is too long." }
+        client.from("service_bookings").insert(
+            ServiceBookingRecord(listingId, customerId, providerId, customerMessage = message.trim())
+        )
+    }
+
     suspend fun sendMessage(conversationId: String, body: String) {
         val senderId = currentUserId() ?: error("Sign in to send messages.")
         val clean = body.trim()
