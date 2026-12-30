@@ -375,11 +375,18 @@ object MarketplaceBackend {
         )
     }
 
+    @Serializable
+    data class NewMessageRecord(
+        @SerialName("conversation_id") val conversationId: String,
+        @SerialName("sender_id") val senderId: String,
+        val body: String
+    )
+
     suspend fun sendMessage(conversationId: String, body: String) {
         val senderId = currentUserId() ?: error("Sign in to send messages.")
         val clean = body.trim()
         require(clean.isNotBlank() && clean.length <= 2000) { "Messages must be between 1 and 2,000 characters." }
-        client.from("messages").insert(MessageRecord(conversationId = conversationId, senderId = senderId, body = clean))
+        client.from("messages").insert(NewMessageRecord(conversationId = conversationId, senderId = senderId, body = clean))
     }
 
     data class PayPalCheckoutStart(val orderId: String, val approvalUrl: String)
