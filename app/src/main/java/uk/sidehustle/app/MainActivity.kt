@@ -54,7 +54,8 @@ private data class Listing(
     val service: Boolean = false,
     val imageUrl: String = "",
     val imageUris: List<String> = emptyList(),
-    val id: String? = null
+    val id: String? = null,
+    val isTrade: Boolean = false
 )
 
 private val starterListings = listOf(
@@ -127,7 +128,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                     val remote = MarketplaceBackend.loadActiveListings()
                     listings = remote.map { row ->
                         Listing(row.title, row.category, row.priceLabel, row.locationName,
-                            "SIDEHUSTLE seller", row.description, row.listingType == "service", id = row.id)
+                            "SIDEHUSTLE seller", row.description, row.listingType == "service", id = row.id, isTrade = row.listingType == "swap")
                     }
                 }
             } catch (e: Exception) {
@@ -231,7 +232,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                 }
 
                 when {
-                    showPost -> PostListingScreen(onCancel = { showPost = false }, onPublish = { title, cat, price, location, desc, service, imageUris ->
+                    showPost -> PostListingScreen(onCancel = { showPost = false }, onPublish = { title, cat, price, location, desc, service, trade, imageUris ->
                         if (!signedIn) {
                             message = "Create an account or sign in before publishing."
                             showAccount = true
@@ -239,12 +240,12 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                             authBusy = true
                             scope.launch {
                                 try {
-                                    val id = MarketplaceBackend.publishListing(title, desc, cat, service, price, location)
+                                    val id = MarketplaceBackend.publishListing(title, desc, cat, service, price, location, trade)
                                     imageUris.forEachIndexed { index, uri ->
                                         val path = MarketplaceBackend.uploadListingPhoto(context, id, android.net.Uri.parse(uri))
                                         MarketplaceBackend.attachListingPhoto(id, path, index)
                                     }
-                                    listings = listOf(Listing(title, cat, price, location, name, desc, service, imageUris = imageUris, id = id)) + listings
+                                    listings = listOf(Listing(title, cat, price, location, name, desc, service, imageUris = imageUris, id = id, isTrade = trade)) + listings
                                     showPost = false
                                     tab = 1
                                     message = "Listing published to the shared marketplace."
@@ -323,7 +324,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                                             val path = MarketplaceBackend.uploadListingPhoto(context, id, android.net.Uri.parse(uri))
                                             MarketplaceBackend.attachListingPhoto(id, path, index)
                                         }
-                                        listings = listOf(Listing(title, cat, price, location, name, desc, service, imageUris = imageUris)) + listings
+                                        listings = listOf(Listing(title, cat, price, location, name, desc, service, imageUris = imageUris, isTrade = trade)) + listings
                                         tab = 1
                                         message = "Listing published to the shared marketplace."
                                     } catch (e: Exception) { message = "Could not publish listing: ${e.message ?: "please try again"}" }
@@ -397,9 +398,9 @@ private fun HomeScreen(listings: List<Listing>, query: String, onQuery: (String)
 
 @Composable
 private fun ExploreScreen(listings: List<Listing>, query: String, onQuery: (String) -> Unit, category: String, onCategory: (String) -> Unit, onOpen: (Listing) -> Unit) {
-    val categories = listOf("All", "Electronics", "Home & Garden", "Gaming", "Services", "Tutoring", "Fashion", "Vehicles")
+    val categories = listOf("All", "Buy & Sell", "Trading", "Services", "Electronics", "Home & Garden", "Gaming", "Tutoring", "Fashion", "Vehicles")
     val filtered = listings.filter {
-        (category == "All" || it.category.contains(category, true) || (category == "Services" && it.service)) &&
+        (category == "All" || (category == "Trading" && it.isTrade) || (category == "Services" && it.service) || (category == "Buy & Sell" && !it.service && !it.isTrade) || it.category.contains(category, true)) &&
         (query.isBlank() || it.title.contains(query, true) || it.category.contains(query, true) || it.location.contains(query, true))
     }
     LazyColumn(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -430,7 +431,7 @@ private fun ListingCard(listing: Listing, onOpen: (Listing) -> Unit) {
                 if (listing.imageUris.firstOrNull() != null || listing.imageUrl.isNotBlank()) AsyncImage(model = listing.imageUris.firstOrNull() ?: listing.imageUrl, contentDescription = listing.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Box(contentAlignment = Alignment.Center) { Icon(if (listing.service) Icons.Default.Handyman else Icons.Default.Inventory2, null, tint = Lime, modifier = Modifier.size(34.dp)) }
             }
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(if (listing.service) "SERVICE" else listing.category.uppercase(), color = Lime, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(if (listing.service) "SERVICE" else if (listing.isTrade) "TRADE WANTED" else listing.category.uppercase(), color = Lime, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Text(listing.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                 Text(listing.location, color = Muted, fontSize = 11.sp)
                 Text(listing.price, color = Lime, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 3.dp))
@@ -503,13 +504,14 @@ private fun CheckoutScreen(listing: Listing, onBack: () -> Unit, onContinue: (St
 }
 
 @Composable
-private fun PostListingScreen(onCancel: () -> Unit, onPublish: (String, String, String, String, String, Boolean, List<String>) -> Unit) {
+private fun PostListingScreen(onCancel: () -> Unit, onPublish: (String, String, String, String, String, Boolean, Boolean, List<String>) -> Unit) {
     var title by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Electronics") }
     var service by remember { mutableStateOf(false) }
+    var trade by remember { mutableStateOf(false) }
     var selectedPhotos by remember { mutableStateOf<List<String>>(emptyList()) }
     val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 8)
@@ -519,8 +521,9 @@ private fun PostListingScreen(onCancel: () -> Unit, onPublish: (String, String, 
             Text("Create a listing", fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Text("Advertise an item, service or skill.", color = Muted)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                FilterChip(selected = !service, onClick = { service = false; category = "Electronics" }, label = { Text("Item for sale") })
-                FilterChip(selected = service, onClick = { service = true; category = "Services" }, label = { Text("Offer a service") })
+                FilterChip(selected = !service && !trade, onClick = { service = false; trade = false; category = "Electronics" }, label = { Text("Sell an item") })
+                FilterChip(selected = trade, onClick = { service = false; trade = true; category = "Trading" }, label = { Text("Offer a trade") })
+                FilterChip(selected = service, onClick = { service = true; trade = false; category = "Services" }, label = { Text("Offer a service") })
             }
             Text("TITLE", color = Muted, fontSize = 10.sp)
             OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), placeholder = { Text("What are you selling or offering?") })
@@ -529,13 +532,13 @@ private fun PostListingScreen(onCancel: () -> Unit, onPublish: (String, String, 
             Box {
                 OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(category); Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null) }
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    (if (service) listOf("Services", "Home services", "Garden services", "Tutoring", "Beauty", "Creative & digital", "Other services") else listOf("Electronics", "Home & Garden", "Gaming", "Fashion", "Vehicles", "Sports & leisure", "Other")).forEach {
+                    (if (service) listOf("Services", "Home services", "Garden services", "Tutoring", "Beauty", "Creative & digital", "Other services") else if (trade) listOf("Trading", "Electronics", "Home & Garden", "Gaming", "Fashion", "Vehicles", "Sports & leisure", "Other") else listOf("Electronics", "Home & Garden", "Gaming", "Fashion", "Vehicles", "Sports & leisure", "Other")).forEach {
                         DropdownMenuItem(text = { Text(it) }, onClick = { category = it; expanded = false })
                     }
                 }
             }
-            Text(if (service) "PRICE / RATE" else "PRICE", color = Muted, fontSize = 10.sp)
-            OutlinedTextField(price, { price = it }, Modifier.fillMaxWidth(), placeholder = { Text(if (service) "e.g. From £25 or £20/hour" else "e.g. £50 or Open to offers") })
+            Text(if (service) "PRICE / RATE" else if (trade) "WHAT WOULD YOU ACCEPT IN EXCHANGE?" else "PRICE", color = Muted, fontSize = 10.sp)
+            OutlinedTextField(price, { price = it }, Modifier.fillMaxWidth(), placeholder = { Text(if (service) "e.g. From £25 or £20/hour" else if (trade) "e.g. Swap for a gaming laptop or similar value" else "e.g. £50 or Open to offers") })
             Text("LOCATION", color = Muted, fontSize = 10.sp)
             OutlinedTextField(location, { location = it }, Modifier.fillMaxWidth(), placeholder = { Text("Town or postcode area") })
             Text("PHOTOS", color = Muted, fontSize = 10.sp)
@@ -563,7 +566,7 @@ private fun PostListingScreen(onCancel: () -> Unit, onPublish: (String, String, 
             Text("DESCRIPTION", color = Muted, fontSize = 10.sp)
             OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth().height(120.dp), placeholder = { Text("Describe condition, details, availability or what is included…") })
             Text("Photos are currently attached to this device preview. Shared online photo storage will be connected before public launch.", color = Muted, fontSize = 11.sp)
-            Button(onClick = { if (title.isNotBlank() && price.isNotBlank() && location.isNotBlank()) onPublish(title, category, price, location, description, service, selectedPhotos) }, enabled = title.isNotBlank() && price.isNotBlank() && location.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Preview listing") }
+            Button(onClick = { if (title.isNotBlank() && price.isNotBlank() && location.isNotBlank()) onPublish(title, category, price, location, description, service, trade, selectedPhotos) }, enabled = title.isNotBlank() && price.isNotBlank() && location.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Preview listing") }
             TextButton(onClick = onCancel) { Text("Cancel") }
         }
     }
