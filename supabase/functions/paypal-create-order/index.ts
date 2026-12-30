@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
         application_context: {
           brand_name: "SIDEHUSTLE UK",
           user_action: "PAY_NOW",
-          return_url: `sidehustleuk://paypal-return?orderId=${orderId}`,
+          return_url: `https://qhxijnrnbnuxbymgeaqx.supabase.co/functions/v1/paypal-return?orderId=${orderId}`,
           cancel_url: "sidehustleuk://paypal-cancel"
         }
       })
