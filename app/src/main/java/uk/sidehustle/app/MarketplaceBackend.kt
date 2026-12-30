@@ -348,6 +348,50 @@ object MarketplaceBackend {
     )
 
     @Serializable
+    data class TradeOfferView(
+        val id: String,
+        @SerialName("listing_id") val listingId: String,
+        @SerialName("proposer_id") val proposerId: String,
+        @SerialName("owner_id") val ownerId: String,
+        @SerialName("cash_adjustment_pence") val cashAdjustmentPence: Int = 0,
+        val message: String = "",
+        val status: String = "pending"
+    )
+
+    @Serializable
+    data class ServiceBookingView(
+        val id: String,
+        @SerialName("listing_id") val listingId: String,
+        @SerialName("customer_id") val customerId: String,
+        @SerialName("provider_id") val providerId: String,
+        @SerialName("customer_message") val customerMessage: String = "",
+        @SerialName("agreed_price_pence") val agreedPricePence: Int? = null,
+        val status: String = "requested"
+    )
+
+    suspend fun loadTradeOffers(): List<TradeOfferView> =
+        client.from("trade_offers").select {
+            order("created_at", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
+            limit(100)
+        }.decodeList()
+
+    suspend fun loadServiceBookings(): List<ServiceBookingView> =
+        client.from("service_bookings").select {
+            order("created_at", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
+            limit(100)
+        }.decodeList()
+
+    suspend fun respondToTradeOffer(offerId: String, status: String) {
+        require(status in setOf("accepted", "declined", "withdrawn")) { "Invalid trade response." }
+        authenticatedRestRequest("trade_offers?id=eq.$offerId", "PATCH", org.json.JSONObject().put("status", status))
+    }
+
+    suspend fun respondToServiceBooking(bookingId: String, status: String) {
+        require(status in setOf("accepted", "declined", "cancelled", "completed")) { "Invalid booking response." }
+        authenticatedRestRequest("service_bookings?id=eq.$bookingId", "PATCH", org.json.JSONObject().put("status", status))
+    }
+
+    @Serializable
     data class ServiceBookingRecord(
         @SerialName("listing_id") val listingId: String,
         @SerialName("customer_id") val customerId: String,
