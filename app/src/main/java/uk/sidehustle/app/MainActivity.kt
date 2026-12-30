@@ -1233,7 +1233,7 @@ private fun ProfileScreen(signedIn: Boolean, name: String, email: String, savedC
         ProfileRow("My listings", "$listingCount listings", Icons.Default.Inventory, onListings)
         ProfileRow("Saved items", "$savedCount saved", Icons.Default.Favorite, { tab = 4 })
         ProfileRow("Purchases & orders", "Order history", Icons.Default.ReceiptLong, {})
-        ProfileRow("Offers & bookings", "Manage trade offers and service requests", Icons.Default.Handshake, { showActivity = true; scope.launch { try { refreshAccountData() } catch (e: Exception) { message = e.message ?: "Could not load requests" } } })
+        ProfileRow("Offers & bookings", "Manage trade offers and service requests", Icons.Default.Handyman, { showActivity = true; scope.launch { try { refreshAccountData() } catch (e: Exception) { message = e.message ?: "Could not load requests" } } })
         ProfileRow("Connect PayPal", "Set up seller payments and payouts", Icons.Default.AccountBalanceWallet, onConnectPayPal)
         ProfileRow("Seller profile", "Services, ratings and reviews", Icons.Default.Storefront, {})
         Text("Messaging, order history and profile verification are still being completed. Payment activation depends on provider approval.", color = Muted, fontSize = 11.sp)
