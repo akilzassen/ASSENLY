@@ -330,13 +330,16 @@ object MarketplaceBackend {
         }
     }
 
-    suspend fun loadListingImageUrls(listingId: String): List<String> {
+    suspend fun loadListingImageUrls(listingIds: List<String>): Map<String, List<String>> {
+        if (listingIds.isEmpty()) return emptyMap()
         val records = client.from("listing_images").select {
-            filter { eq("listing_id", listingId) }
+            filter { isIn("listing_id", listingIds) }
             order("sort_order", io.github.jan.supabase.postgrest.query.Order.ASCENDING)
         }.decodeList<ListingImageRecord>()
-        return records.mapNotNull { record ->
-            try { createSignedPhotoUrl(record.storagePath) } catch (_: Exception) { null }
+        return records.groupBy { it.listingId }.mapValues { (_, rows) ->
+            rows.mapNotNull { record ->
+                try { createSignedPhotoUrl(record.storagePath) } catch (_: Exception) { null }
+            }
         }
     }
 
