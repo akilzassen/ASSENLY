@@ -114,6 +114,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
     var email by remember { mutableStateOf("") }
     var signedIn by remember { mutableStateOf(false) }
     var authBusy by remember { mutableStateOf(false) }
+    var awaitingEmailConfirmation by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     LaunchedEffect(authVerified) {
@@ -123,7 +124,9 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                     signedIn = true
                     email = SideHustleSupabase.client.auth.currentUserOrNull()?.email ?: email
                     name = email.substringBefore("@").ifBlank { "Member" }
+                    awaitingEmailConfirmation = false
                     showAccount = false
+                    tab = 0
                     message = "Email verified successfully. Your account is ready."
                     val remote = MarketplaceBackend.loadActiveListings()
                     listings = remote.map { row ->
@@ -255,6 +258,22 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                             }
                         }
                     })
+                    awaitingEmailConfirmation -> EmailConfirmationScreen(
+                        email = email,
+                        busy = authBusy,
+                        onResend = {
+                            authBusy = true
+                            scope.launch {
+                                try {
+                                    MarketplaceBackend.resendConfirmationEmail(email)
+                                    message = "A new confirmation email has been requested. Check your inbox and spam folder."
+                                } catch (e: Exception) {
+                                    message = "Could not resend confirmation email: ${e.message ?: \"please try again later\"}"
+                                } finally { authBusy = false }
+                            }
+                        },
+                        onBackToSignIn = { awaitingEmailConfirmation = false; showAccount = true }
+                    )
                     showAccount -> AccountScreen(name, { name = it }, email, { email = it }, authBusy,
                         onSignIn = { password ->
                             authBusy = true
@@ -276,8 +295,9 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                             scope.launch {
                                 try {
                                     MarketplaceBackend.createAccount(name, email, password)
-                                    message = "Account request submitted. Check your email to verify your address, then sign in."
+                                    awaitingEmailConfirmation = true
                                     showAccount = false
+                                    message = "Confirmation email requested. Check your inbox and spam folder."
                                 } catch (e: Exception) { message = "Account creation failed: ${e.message ?: "please try again"}" }
                                 finally { authBusy = false }
                             }
@@ -614,6 +634,57 @@ private fun ProfileScreen(signedIn: Boolean, name: String, email: String, savedC
         ProfileRow("Connect PayPal", "Set up seller payments and payouts", Icons.Default.AccountBalanceWallet, onConnectPayPal)
         ProfileRow("Seller profile", "Services, ratings and reviews", Icons.Default.Storefront, {})
         Text("Account security, verified profiles, ratings and reviews will be enabled with online account services.", color = Muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun EmailConfirmationScreen(
+    email: String,
+    busy: Boolean,
+    onResend: () -> Unit,
+    onBackToSignIn: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Surface(
+            color = Color(0xFFE8F4EC),
+            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier.size(88.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.MarkEmailRead, contentDescription = null, tint = Lime, modifier = Modifier.size(42.dp))
+            }
+        }
+        Text("Check your email", fontSize = 27.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 22.dp))
+        Text(
+            "We've requested a confirmation link for",
+            color = Muted,
+            modifier = Modifier.padding(top = 10.dp)
+        )
+        Text(email, color = MainText, fontWeight = FontWeight.SemiBold)
+        Text(
+            "Open the email on this device and tap Confirm email. SIDEHUSTLE UK will reopen automatically and finish setting up your account.",
+            color = Muted,
+            modifier = Modifier.padding(top = 14.dp)
+        )
+        Surface(
+            color = Panel,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 22.dp)
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Still waiting?", fontWeight = FontWeight.SemiBold)
+                Text("Check Spam or Promotions, make sure the address is correct, then request another email.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
+            }
+        }
+        Button(onClick = onResend, enabled = !busy, modifier = Modifier.fillMaxWidth().padding(top = 22.dp)) {
+            if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+            else Text("Resend confirmation email")
+        }
+        TextButton(onClick = onBackToSignIn, enabled = !busy) { Text("Back to sign in") }
     }
 }
 
