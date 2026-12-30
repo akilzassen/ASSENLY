@@ -594,7 +594,7 @@ private fun InboxScreen() {
 }
 
 @Composable
-private fun ProfileScreen(signedIn: Boolean, name: String, email: String, savedCount: Int, listingCount: Int, onAccount: () -> Unit, onListings: () -> Unit) {
+private fun ProfileScreen(signedIn: Boolean, name: String, email: String, savedCount: Int, listingCount: Int, onAccount: () -> Unit, onListings: () -> Unit, onConnectPayPal: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Text("Your account", fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Surface(color = Panel, shape = RoundedCornerShape(20.dp), shadowElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
