@@ -291,7 +291,7 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
         val conversationId = activeConversationId
         if (conversationId != null) {
             while (true) {
-                try { conversationMessages = MarketplaceBackend.loadMessages(conversationId) }
+                try { conversationMessages = withTimeout(12000) { MarketplaceBackend.loadMessages(conversationId) } }
                 catch (e: Exception) { message = "Could not refresh messages: ${e.message ?: "connection issue"}" }
                 kotlinx.coroutines.delay(5000)
             }
