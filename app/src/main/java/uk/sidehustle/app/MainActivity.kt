@@ -488,7 +488,67 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                             }
                         }
                     })
-                    selected != null -> ListingDetail(selected!!, selected!!.title in saved, { saved = if (selected!!.title in saved) saved - selected!!.title else saved + selected!!.title }, { message = "Messaging will be available when online accounts are connected." }, { checkoutListing = selected }, { selected = null })
+                    selected != null -> ListingDetail(
+                        selected!!,
+                        (selected!!.id ?: selected!!.title) in saved,
+                        {
+                            val item = selected!!
+                            val key = item.id ?: item.title
+                            val shouldSave = key !in saved
+                            if (!signedIn || item.id.isNullOrBlank()) {
+                                message = if (!signedIn) "Sign in to save listings to your account." else "This preview listing cannot be saved."
+                                if (!signedIn) showAccount = true
+                            } else {
+                                saved = if (shouldSave) saved + key else saved - key
+                                scope.launch {
+                                    try { MarketplaceBackend.setFavourite(item.id!!, shouldSave) }
+                                    catch (e: Exception) {
+                                        saved = if (shouldSave) saved - key else saved + key
+                                        message = "Could not update saved listing: ${e.message ?: "please try again"}"
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            val item = selected!!
+                            if (!signedIn) {
+                                message = "Sign in to message this seller."
+                                showAccount = true
+                            } else if (item.id.isNullOrBlank()) {
+                                message = "This sample listing is not connected to a seller account yet."
+                            } else {
+                                authBusy = true
+                                scope.launch {
+                                    try {
+                                        activeConversationId = MarketplaceBackend.startListingConversation(item.id!!)
+                                        conversations = MarketplaceBackend.loadConversations()
+                                        selected = null
+                                        tab = 3
+                                        message = "Conversation opened. You can message the seller here."
+                                    } catch (e: Exception) {
+                                        message = "Could not open conversation: ${e.message ?: "please try again"}"
+                                    } finally { authBusy = false }
+                                }
+                            }
+                        },
+                        { checkoutListing = selected },
+                        { selected = null }
+                    )
+                    activeConversationId != null -> ConversationScreen(
+                        conversationId = activeConversationId!!,
+                        messages = conversationMessages,
+                        currentUserId = currentUserId,
+                        onBack = { activeConversationId = null },
+                        onSend = { body ->
+                            scope.launch {
+                                try {
+                                    MarketplaceBackend.sendMessage(activeConversationId!!, body)
+                                    conversationMessages = MarketplaceBackend.loadMessages(activeConversationId!!)
+                                    conversations = MarketplaceBackend.loadConversations()
+                                } catch (e: Exception) { message = "Message not sent: ${e.message ?: "please retry"}" }
+                            }
+                        }
+                    )
                     else -> when (tab) {
                         0 -> HomeScreen(listings, query, { query = it }, { selected = it }, { tab = 1 }, { showPost = true }, locationLabel, locateUser)
                         1 -> ExploreScreen(
@@ -526,8 +586,8 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                                 }
                             }
                         })
-                        3 -> InboxScreen()
-                        4 -> SavedScreen(listings.filter { it.title in saved }, { selected = it })
+                        3 -> InboxScreen(conversations, listings, onOpen = { activeConversationId = it })
+                        4 -> SavedScreen(listings.filter { (it.id ?: it.title) in saved }, { selected = it })
                         else -> ProfileScreen(signedIn, name, email, saved.size, listings.count { it.seller == name }, { showAccount = true }, { tab = 1; category = "All" }, {
                             if (!signedIn) { showAccount = true; message = "Sign in before connecting your seller account." }
                             else {
@@ -892,15 +952,87 @@ private fun SavedScreen(listings: List<Listing>, onOpen: (Listing) -> Unit) {
 }
 
 @Composable
-private fun InboxScreen() {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Messages", fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text("Your buyer and seller conversations will appear here.", color = Muted)
-        Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Default.MarkChatUnread, null, tint = Lime, modifier = Modifier.size(38.dp))
-                Text("No conversations yet", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-                Text("Open a listing and message the seller to start a conversation.", color = Muted, fontSize = 12.sp)
+private fun InboxScreen(
+    conversations: List<MarketplaceBackend.ConversationRecord>,
+    listings: List<Listing>,
+    onOpen: (String) -> Unit
+) {
+    LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Text("Messages", fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text("Your buyer and seller conversations.", color = Muted)
+        }
+        if (conversations.isEmpty()) item {
+            Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.MarkChatUnread, null, tint = Lime, modifier = Modifier.size(38.dp))
+                    Text("No conversations yet", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                    Text("Open a live listing and tap Message to contact its seller.", color = Muted, fontSize = 12.sp)
+                }
+            }
+        }
+        items(conversations, key = { it.id }) { conversation ->
+            val listing = listings.firstOrNull { it.id == conversation.listingId }
+            Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().sideHustleClickable { onOpen(conversation.id) }) {
+                Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = SoftPanel, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Default.ChatBubbleOutline, null, tint = Lime, modifier = Modifier.padding(10.dp))
+                    }
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(listing?.title ?: "Marketplace conversation", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text("Tap to open conversation", color = Muted, fontSize = 11.sp)
+                    }
+                    Icon(Icons.Default.ChevronRight, null, tint = Muted)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConversationScreen(
+    conversationId: String,
+    messages: List<MarketplaceBackend.MessageRecord>,
+    currentUserId: String?,
+    onBack: () -> Unit,
+    onSend: (String) -> Unit
+) {
+    var draft by remember(conversationId) { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("‹  Messages", color = Lime, modifier = Modifier.sideHustleClickable { onBack() }.padding(vertical = 10.dp))
+            Spacer(Modifier.weight(1f))
+            Text("LIVE CHAT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        Text("Marketplace conversation", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("Keep payments and personal details safe. Never share passwords or verification codes.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp))
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (messages.isEmpty()) item { Text("Say hello to start the conversation.", color = Muted, modifier = Modifier.padding(12.dp)) }
+            items(messages, key = { it.id ?: "${it.conversationId}-${it.createdAt}-${it.body}" }) { item ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (item.senderId == currentUserId) Arrangement.End else Arrangement.Start) {
+                    Surface(
+                        color = if (item.senderId == currentUserId) Color(0xFFE2F3E8) else Panel,
+                        shape = RoundedCornerShape(15.dp),
+                        modifier = Modifier.widthIn(max = 290.dp)
+                    ) {
+                        Text(item.body, modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp), color = MainText)
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { if (it.length <= 2000) draft = it },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Write a message…") },
+                maxLines = 4
+            )
+            IconButton(onClick = {
+                val body = draft.trim()
+                if (body.isNotBlank()) { onSend(body); draft = "" }
+            }, enabled = draft.isNotBlank()) {
+                Icon(Icons.Default.Send, contentDescription = "Send message", tint = Lime)
             }
         }
     }
@@ -919,7 +1051,7 @@ private fun ProfileScreen(signedIn: Boolean, name: String, email: String, savedC
             }
         }
         ProfileRow("My listings", "$listingCount listings", Icons.Default.Inventory, onListings)
-        ProfileRow("Saved items", "$savedCount saved", Icons.Default.Favorite, {})
+        ProfileRow("Saved items", "$savedCount saved", Icons.Default.Favorite, { tab = 4 })
         ProfileRow("Purchases & orders", "Order history", Icons.Default.ReceiptLong, {})
         ProfileRow("Connect PayPal", "Set up seller payments and payouts", Icons.Default.AccountBalanceWallet, onConnectPayPal)
         ProfileRow("Seller profile", "Services, ratings and reviews", Icons.Default.Storefront, {})
