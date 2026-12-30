@@ -111,11 +111,19 @@ private data class Listing(
 
 class MainActivity : ComponentActivity() {
     private val authVerified = mutableStateOf(false)
+    private val passwordRecovery = mutableStateOf(false)
     private val paypalReturnOrderId = mutableStateOf<String?>(null)
     private val paypalSellerReturn = mutableStateOf<Pair<String, String>?>(null)
 
+    private fun isPasswordRecoveryIntent(intent: Intent): Boolean {
+        val uri = intent.data ?: return false
+        return (uri.fragment.orEmpty() + "&" + uri.query.orEmpty())
+            .contains("type=recovery", ignoreCase = true)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        passwordRecovery.value = isPasswordRecoveryIntent(intent)
         SideHustleSupabase.client.handleDeeplinks(intent) {
             authVerified.value = true
         }
@@ -124,12 +132,13 @@ class MainActivity : ComponentActivity() {
             val data = intent.data
             paypalSellerReturn.value = Pair(data?.getQueryParameter("merchantIdInPayPal").orEmpty(), data?.getQueryParameter("permissionsGranted").orEmpty())
         }
-        setContent { MarketplaceApp(authVerified.value, paypalReturnOrderId.value, paypalSellerReturn.value) }
+        setContent { MarketplaceApp(authVerified.value, passwordRecovery.value, paypalReturnOrderId.value, paypalSellerReturn.value) }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        passwordRecovery.value = isPasswordRecoveryIntent(intent)
         SideHustleSupabase.client.handleDeeplinks(intent) {
             authVerified.value = true
         }
@@ -142,7 +151,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, paypalSellerReturn: Pair<String, String>?) {
+private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, paypalReturnOrderId: String?, paypalSellerReturn: Pair<String, String>?) {
     var tab by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("All") }
@@ -158,6 +167,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
     var signedIn by remember { mutableStateOf(false) }
     var authBusy by remember { mutableStateOf(false) }
     var awaitingEmailConfirmation by remember { mutableStateOf(false) }
+    var passwordResetMode by remember { mutableStateOf(passwordRecovery) }
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     var currentUserId by remember { mutableStateOf<String?>(null) }
@@ -189,8 +199,13 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
         orders = MarketplaceBackend.loadMyOrders()
         notifications = MarketplaceBackend.loadNotifications()
     }
-    LaunchedEffect(authVerified) {
-        if (authVerified) {
+    LaunchedEffect(authVerified, passwordRecovery) {
+        if (passwordRecovery) {
+            passwordResetMode = true
+            showAccount = false
+            awaitingEmailConfirmation = false
+            message = "Choose a new password for your SIDEHUSTLE ID."
+        } else if (authVerified) {
             try {
                 if (MarketplaceBackend.currentUserId() != null) {
                     signedIn = true
@@ -370,6 +385,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                 }
 
                 val activeScreen = when {
+                    passwordResetMode -> "password-reset"
                     showNotifications -> "notifications"
                     showActivity -> "activity"
                     showPost && !showAccount && !awaitingEmailConfirmation -> "post"
@@ -388,7 +404,26 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                     label = "futuristic screen transitions"
                 ) { _ ->
                 when {
-                    showPost && !showAccount && !awaitingEmailConfirmation -> PostListingScreen(onCancel = { showPost = false }, currentLocationReady = currentCoordinates != null, onGetCurrentLocation = locateUser, onPublish = { title, cat, price, location, desc, service, trade, imageUris, showApproximateOnMap ->
+                    passwordResetMode -> PasswordResetScreen(
+                        busy = authBusy,
+                        onSave = { newPassword ->
+                            authBusy = true
+                            scope.launch {
+                                try {
+                                    MarketplaceBackend.updatePassword(newPassword)
+                                    passwordResetMode = false
+                                    signedIn = true
+                                    showAccount = false
+                                    message = "Your SIDEHUSTLE ID password has been updated. You can now sign in normally."
+                                    refreshRemoteListings()
+                                    refreshAccountData()
+                                } catch (e: Exception) {
+                                    message = "Could not update your password: ${e.message ?: "please try again"}"
+                                } finally { authBusy = false }
+                            }
+                        }
+                    )
+                    showPost && !showAccount && !awaitingEmailConfirmation -> PostListingScreen(busy = authBusy, onCancel = { showPost = false }, currentLocationReady = currentCoordinates != null, onGetCurrentLocation = locateUser, onPublish = { title, cat, price, location, desc, service, trade, imageUris, showApproximateOnMap ->
                         if (!signedIn) {
                             message = "Create an account or sign in before publishing."
                             showAccount = true
@@ -498,10 +533,14 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                             authBusy = true
                             scope.launch {
                                 try {
-                                    MarketplaceBackend.createAccount(name, email, password)
-                                    awaitingEmailConfirmation = true
-                                    showAccount = false
-                                    message = "Confirmation email requested. Check your inbox and spam folder."
+                                    val mayAlreadyExist = MarketplaceBackend.createAccount(name, email, password)
+                                    if (mayAlreadyExist) {
+                                        message = "This email may already have a SIDEHUSTLE ID. Try signing in, or use Forgot password to recover it."
+                                    } else {
+                                        awaitingEmailConfirmation = true
+                                        showAccount = false
+                                        message = "We've requested your SIDEHUSTLE ID confirmation email. Check your inbox and spam folder."
+                                    }
                                 } catch (e: Exception) {
                                     val detail = e.message ?: "please try again"
                                     message = if (detail.contains("email_address_not_authorized", ignoreCase = true)) {
@@ -511,6 +550,21 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                                     }
                                 }
                                 finally { authBusy = false }
+                            }
+                        },
+                        onForgotPassword = {
+                            if (!email.contains("@")) {
+                                message = "Enter your email address first, then tap Forgot password."
+                            } else {
+                                authBusy = true
+                                scope.launch {
+                                    try {
+                                        MarketplaceBackend.sendPasswordReset(email)
+                                        message = "If a SIDEHUSTLE ID is registered with that email, a password reset link has been sent. Check your inbox and spam folder."
+                                    } catch (e: Exception) {
+                                        message = "Could not send a password reset email: ${e.message ?: "please try again"}"
+                                    } finally { authBusy = false }
+                                }
                             }
                         },
                         onSignOut = {
@@ -1007,7 +1061,7 @@ private fun CheckoutScreen(listing: Listing, onBack: () -> Unit, onContinue: (St
 }
 
 @Composable
-private fun PostListingScreen(onCancel: () -> Unit, currentLocationReady: Boolean = false, onGetCurrentLocation: () -> Unit = {}, onPublish: (String, String, String, String, String, Boolean, Boolean, List<String>, Boolean) -> Unit) {
+private fun PostListingScreen(busy: Boolean = false, onCancel: () -> Unit, currentLocationReady: Boolean = false, onGetCurrentLocation: () -> Unit = {}, onPublish: (String, String, String, String, String, Boolean, Boolean, List<String>, Boolean) -> Unit) {
     var title by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("") }
@@ -1089,7 +1143,10 @@ private fun PostListingScreen(onCancel: () -> Unit, currentLocationReady: Boolea
             Text("DESCRIPTION", color = Muted, fontSize = 10.sp)
             OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth().height(120.dp), placeholder = { Text("Describe condition, details, availability or what is included…") })
             Text("Your selected photos are uploaded to secure SideHustle storage when you publish.", color = Muted, fontSize = 11.sp)
-            Button(onClick = { if (title.isNotBlank() && price.isNotBlank() && location.isNotBlank()) onPublish(title, category, price, location, description, service, trade, selectedPhotos, showApproximateOnMap) }, enabled = title.isNotBlank() && price.isNotBlank() && location.isNotBlank() && (!showApproximateOnMap || currentLocationReady), modifier = Modifier.fillMaxWidth()) { Text("Publish listing") }
+            Button(onClick = { if (title.isNotBlank() && price.isNotBlank() && location.isNotBlank()) onPublish(title, category, price, location, description, service, trade, selectedPhotos, showApproximateOnMap) }, enabled = !busy && title.isNotBlank() && price.isNotBlank() && location.isNotBlank() && (!showApproximateOnMap || currentLocationReady), modifier = Modifier.fillMaxWidth()) {
+                if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                else Text("Publish listing")
+            }
             TextButton(onClick = onCancel) { Text("Cancel") }
         }
     }
@@ -1375,18 +1432,41 @@ private fun EmailConfirmationScreen(
     }
 }
 
+
+@Composable
+private fun PasswordResetScreen(busy: Boolean, onSave: (String) -> Unit) {
+    var password by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(Icons.Default.LockReset, null, tint = Lime, modifier = Modifier.size(52.dp))
+        Text("Reset your SIDEHUSTLE ID", fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp))
+        Text("Choose a new password to get back into your account.", color = Muted, modifier = Modifier.padding(vertical = 10.dp))
+        OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("New password") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+        OutlinedTextField(confirm, { confirm = it }, Modifier.fillMaxWidth(), label = { Text("Confirm new password") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+        if (confirm.isNotEmpty() && password != confirm) Text("The passwords do not match.", color = Color(0xFFB3261E), fontSize = 12.sp)
+        Button(onClick = { onSave(password) }, enabled = !busy && password.length >= 8 && password == confirm, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+            else Text("Save new password")
+        }
+    }
+}
+
 @Composable
 private fun AccountScreen(
     name: String, onName: (String) -> Unit, email: String, onEmail: (String) -> Unit,
     busy: Boolean, onSignIn: (String) -> Unit, onCreate: (String) -> Unit,
-    onSignOut: () -> Unit, onCancel: () -> Unit
+    onForgotPassword: () -> Unit, onSignOut: () -> Unit, onCancel: () -> Unit
 ) {
     var password by remember { mutableStateOf("") }
     var createMode by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Your SIDEHUSTLE account", fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text("Sign in to publish listings and see the shared marketplace.", color = Muted)
-        OutlinedTextField(name, onName, Modifier.fillMaxWidth(), label = { Text("Display name") }, singleLine = true)
+        if (createMode) OutlinedTextField(name, onName, Modifier.fillMaxWidth(), label = { Text("Display name") }, singleLine = true)
         OutlinedTextField(email, onEmail, Modifier.fillMaxWidth(), label = { Text("Email address") }, singleLine = true)
         OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1398,7 +1478,8 @@ private fun AccountScreen(
             enabled = !busy && email.contains("@") && password.length >= 6 && (!createMode || name.isNotBlank()),
             modifier = Modifier.fillMaxWidth()
         ) { Text(if (busy) "Please wait…" else if (createMode) "Create account" else "Sign in") }
-        Text("New accounts may require email verification. Use at least 6 characters for your password.", color = Muted, fontSize = 11.sp)
+        if (!createMode) TextButton(onClick = onForgotPassword, enabled = !busy, modifier = Modifier.align(Alignment.End)) { Text("Forgot password?") }
+        Text("New accounts may require email verification. Use at least 8 characters for your password.", color = Muted, fontSize = 11.sp)
         OutlinedButton(onClick = onSignOut, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
         TextButton(onClick = onCancel) { Text("Cancel") }
     }
