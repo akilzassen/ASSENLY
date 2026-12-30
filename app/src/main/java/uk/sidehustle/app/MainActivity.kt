@@ -532,6 +532,36 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                                 }
                             }
                         },
+                        { cashPence, offerText ->
+                            val item = selected!!
+                            if (!signedIn) { showAccount = true; message = "Sign in to make a trade offer." }
+                            else if (item.id.isNullOrBlank() || item.sellerId.isNullOrBlank()) message = "This listing is missing seller details."
+                            else {
+                                authBusy = true
+                                scope.launch {
+                                    try {
+                                        MarketplaceBackend.createTradeOffer(item.id!!, item.sellerId!!, cashPence, offerText)
+                                        message = "Your trade offer has been sent to the seller."
+                                    } catch (e: Exception) { message = "Could not send trade offer: ${e.message ?: "please retry"}" }
+                                    finally { authBusy = false }
+                                }
+                            }
+                        },
+                        { requestText ->
+                            val item = selected!!
+                            if (!signedIn) { showAccount = true; message = "Sign in to request a service." }
+                            else if (item.id.isNullOrBlank() || item.sellerId.isNullOrBlank()) message = "This service listing is missing provider details."
+                            else {
+                                authBusy = true
+                                scope.launch {
+                                    try {
+                                        MarketplaceBackend.requestServiceBooking(item.id!!, item.sellerId!!, requestText)
+                                        message = "Your service request has been sent to the provider."
+                                    } catch (e: Exception) { message = "Could not request this service: ${e.message ?: "please retry"}" }
+                                    finally { authBusy = false }
+                                }
+                            }
+                        },
                         { checkoutListing = selected },
                         { selected = null }
                     )
@@ -793,7 +823,48 @@ private fun ListingCard(listing: Listing, onOpen: (Listing) -> Unit) {
 }
 
 @Composable
-private fun ListingDetail(listing: Listing, saved: Boolean, onSave: () -> Unit, onMessage: () -> Unit, onBuy: () -> Unit, onBack: () -> Unit) {
+private fun ListingDetail(listing: Listing, saved: Boolean, onSave: () -> Unit, onMessage: () -> Unit, onTradeOffer: (Int, String) -> Unit, onBookService: (String) -> Unit, onBuy: () -> Unit, onBack: () -> Unit) {
+    var showTradeOffer by remember { mutableStateOf(false) }
+    var showBookingRequest by remember { mutableStateOf(false) }
+    var cashAdjustment by remember { mutableStateOf("0") }
+    var requestMessage by remember { mutableStateOf("") }
+    if (showTradeOffer) {
+        AlertDialog(
+            onDismissRequest = { showTradeOffer = false },
+            title = { Text("Make a trade offer") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Offer cash on top of your proposed swap, if needed.")
+                    OutlinedTextField(cashAdjustment, { cashAdjustment = it }, label = { Text("Cash adjustment (£)") }, singleLine = true)
+                    OutlinedTextField(requestMessage, { requestMessage = it }, label = { Text("Describe your offer") }, minLines = 2)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val pounds = cashAdjustment.toBigDecimalOrNull()
+                    val pence = try { (pounds ?: java.math.BigDecimal.ZERO).multiply(java.math.BigDecimal(100)).toInt() } catch (_: Exception) { -1 }
+                    if (pence >= 0) { onTradeOffer(pence, requestMessage); showTradeOffer = false }
+                }) { Text("Send offer") }
+            },
+            dismissButton = { TextButton(onClick = { showTradeOffer = false }) { Text("Cancel") } }
+        )
+    }
+    if (showBookingRequest) {
+        AlertDialog(
+            onDismissRequest = { showBookingRequest = false },
+            title = { Text("Request this service") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Tell the provider what you need. They can reply to arrange a time and price.")
+                    OutlinedTextField(requestMessage, { requestMessage = it }, label = { Text("Your request") }, minLines = 3)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { onBookService(requestMessage); showBookingRequest = false }) { Text("Send request") }
+            },
+            dismissButton = { TextButton(onClick = { showBookingRequest = false }) { Text("Cancel") } }
+        )
+    }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         Text("‹  Back", color = Lime, modifier = Modifier.sideHustleClickable { onBack() }.padding(vertical = 10.dp))
         Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().height(220.dp)) {
@@ -812,8 +883,18 @@ private fun ListingDetail(listing: Listing, saved: Boolean, onSave: () -> Unit, 
             OutlinedButton(onClick = onSave, modifier = Modifier.weight(1f)) { Icon(if (saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, null); Spacer(Modifier.width(5.dp)); Text(if (saved) "Saved" else "Save") }
             Button(onClick = onMessage, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Chat, null); Spacer(Modifier.width(5.dp)); Text("Message") }
         }
-        Button(onClick = onBuy, modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) { Icon(Icons.Default.Lock, null); Spacer(Modifier.width(8.dp)); Text("Buy now") }
-        Text("PayPal checkout requires the seller to have a connected and activated PayPal payout account.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+        when {
+            listing.isTrade -> Button(onClick = { requestMessage = ""; cashAdjustment = "0"; showTradeOffer = true }, modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                Icon(Icons.Default.SwapHoriz, null); Spacer(Modifier.width(8.dp)); Text("Make a trade offer")
+            }
+            listing.service -> Button(onClick = { requestMessage = ""; showBookingRequest = true }, modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                Icon(Icons.Default.EventAvailable, null); Spacer(Modifier.width(8.dp)); Text("Request this service")
+            }
+            else -> {
+                Button(onClick = onBuy, modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) { Icon(Icons.Default.Lock, null); Spacer(Modifier.width(8.dp)); Text("Buy now") }
+                Text("PayPal checkout requires the seller to have a connected and activated PayPal payout account.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
     }
 }
 
