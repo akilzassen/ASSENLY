@@ -295,32 +295,11 @@ object MarketplaceBackend {
         }
     }
 
-    private suspend fun createSignedPhotoUrl(storagePath: String): String = withContext(Dispatchers.IO) {
-        val accessToken = client.auth.currentAccessTokenOrNull() ?: error("Sign in to view listing photos.")
+    private suspend fun createSignedPhotoUrl(storagePath: String): String {
         val encodedPath = storagePath.split("/").joinToString("/") {
             java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20")
         }
-        val endpoint = java.net.URL("${BuildConfig.SUPABASE_URL}/storage/v1/object/sign/listing-photos/$encodedPath")
-        val connection = (endpoint.openConnection() as java.net.HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 20000
-            readTimeout = 30000
-            doOutput = true
-            setRequestProperty("Content-Type", "application/json")
-            setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
-            setRequestProperty("Authorization", "Bearer $accessToken")
-        }
-        try {
-            connection.outputStream.use { it.write(org.json.JSONObject().put("expiresIn", 3600).toString().toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) error("Could not load listing photo (HTTP $code).")
-            val signed = org.json.JSONObject(response).optString("signedURL")
-            require(signed.isNotBlank()) { "Photo service did not return a signed URL." }
-            if (signed.startsWith("https://") || signed.startsWith("http://")) signed
-            else "${BuildConfig.SUPABASE_URL}/storage/v1${if (signed.startsWith("/")) signed else "/$signed"}"
-        } finally { connection.disconnect() }
+        return "${BuildConfig.SUPABASE_URL}/storage/v1/object/public/listing-photos/$encodedPath"
     }
 
     suspend fun startListingConversation(listingId: String): String {
