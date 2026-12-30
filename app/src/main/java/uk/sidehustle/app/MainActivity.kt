@@ -151,6 +151,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
     var selected by remember { mutableStateOf<Listing?>(null) }
     var checkoutListing by remember { mutableStateOf<Listing?>(null) }
     var showPost by remember { mutableStateOf(false) }
+    var showActivity by remember { mutableStateOf(false) }
     var showAccount by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -163,6 +164,8 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
     var conversations by remember { mutableStateOf<List<MarketplaceBackend.ConversationRecord>>(emptyList()) }
     var activeConversationId by remember { mutableStateOf<String?>(null) }
     var conversationMessages by remember { mutableStateOf<List<MarketplaceBackend.MessageRecord>>(emptyList()) }
+    var tradeOffers by remember { mutableStateOf<List<MarketplaceBackend.TradeOfferView>>(emptyList()) }
+    var serviceBookings by remember { mutableStateOf<List<MarketplaceBackend.ServiceBookingView>>(emptyList()) }
 
     suspend fun refreshRemoteListings() {
         val remote = MarketplaceBackend.loadActiveListings()
@@ -178,6 +181,8 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
         currentUserId = MarketplaceBackend.currentUserId()
         saved = MarketplaceBackend.loadFavouriteIds()
         conversations = MarketplaceBackend.loadConversations()
+        tradeOffers = MarketplaceBackend.loadTradeOffers()
+        serviceBookings = MarketplaceBackend.loadServiceBookings()
     }
     LaunchedEffect(authVerified) {
         if (authVerified) {
@@ -243,6 +248,8 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
             currentUserId = null
             saved = emptySet()
             conversations = emptyList()
+            tradeOffers = emptyList()
+            serviceBookings = emptyList()
             activeConversationId = null
             conversationMessages = emptyList()
         }
@@ -345,6 +352,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                 }
 
                 val activeScreen = when {
+                    showActivity -> "activity"
                     showPost && !showAccount && !awaitingEmailConfirmation -> "post"
                     awaitingEmailConfirmation -> "email-confirmation"
                     showAccount -> "account"
@@ -388,6 +396,31 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                             }
                         }
                     })
+                    showActivity -> ActivityScreen(
+                        tradeOffers = tradeOffers,
+                        serviceBookings = serviceBookings,
+                        listings = listings,
+                        currentUserId = currentUserId,
+                        onBack = { showActivity = false },
+                        onTradeResponse = { id, status ->
+                            scope.launch {
+                                try {
+                                    MarketplaceBackend.respondToTradeOffer(id, status)
+                                    refreshAccountData()
+                                    message = "Trade offer updated."
+                                } catch (e: Exception) { message = "Could not update trade offer: ${e.message ?: "please retry"}" }
+                            }
+                        },
+                        onBookingResponse = { id, status ->
+                            scope.launch {
+                                try {
+                                    MarketplaceBackend.respondToServiceBooking(id, status)
+                                    refreshAccountData()
+                                    message = "Service request updated."
+                                } catch (e: Exception) { message = "Could not update service request: ${e.message ?: "please retry"}" }
+                            }
+                        }
+                    )
                     awaitingEmailConfirmation -> EmailConfirmationScreen(
                         email = email,
                         busy = authBusy,
@@ -1120,6 +1153,72 @@ private fun ConversationScreen(
 }
 
 @Composable
+private fun ActivityScreen(
+    tradeOffers: List<MarketplaceBackend.TradeOfferView>,
+    serviceBookings: List<MarketplaceBackend.ServiceBookingView>,
+    listings: List<Listing>,
+    currentUserId: String?,
+    onBack: () -> Unit,
+    onTradeResponse: (String, String) -> Unit,
+    onBookingResponse: (String, String) -> Unit
+) {
+    LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Text("Offers & bookings", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text("Manage requests you have sent or received.", color = Muted)
+            Text("‹  Back to account", color = Lime, modifier = Modifier.sideHustleClickable { onBack() }.padding(top = 8.dp))
+        }
+        item { Text("TRADE OFFERS", color = Muted, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+        if (tradeOffers.isEmpty()) item { Text("No trade offers yet.", color = Muted, fontSize = 12.sp) }
+        items(tradeOffers, key = { "trade-${it.id}" }) { offer ->
+            val listing = listings.firstOrNull { it.id == offer.listingId }
+            val isOwner = offer.ownerId == currentUserId
+            Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(listing?.title ?: "Trade listing", fontWeight = FontWeight.Bold)
+                    Text(if (isOwner) "Offer received" else "Offer sent", color = Lime, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(offer.message.ifBlank { "No message included." }, color = Muted, fontSize = 12.sp)
+                    if (offer.cashAdjustmentPence > 0) Text("Cash adjustment: £" + "%.2f".format(offer.cashAdjustmentPence / 100.0), fontWeight = FontWeight.SemiBold)
+                    Text("Status: ${offer.status}", color = Muted, fontSize = 11.sp)
+                    if (offer.status == "pending") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (isOwner) {
+                                Button(onClick = { onTradeResponse(offer.id, "accepted") }) { Text("Accept") }
+                                OutlinedButton(onClick = { onTradeResponse(offer.id, "declined") }) { Text("Decline") }
+                            } else OutlinedButton(onClick = { onTradeResponse(offer.id, "withdrawn") }) { Text("Withdraw offer") }
+                        }
+                    }
+                }
+            }
+        }
+        item { Text("SERVICE REQUESTS", color = Muted, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp)) }
+        if (serviceBookings.isEmpty()) item { Text("No service requests yet.", color = Muted, fontSize = 12.sp) }
+        items(serviceBookings, key = { "booking-${it.id}" }) { booking ->
+            val listing = listings.firstOrNull { it.id == booking.listingId }
+            val isProvider = booking.providerId == currentUserId
+            Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(listing?.title ?: "Service booking", fontWeight = FontWeight.Bold)
+                    Text(if (isProvider) "Customer request" else "Your request", color = Lime, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(booking.customerMessage.ifBlank { "No details supplied." }, color = Muted, fontSize = 12.sp)
+                    Text("Status: ${booking.status}", color = Muted, fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (isProvider && booking.status == "requested") {
+                            Button(onClick = { onBookingResponse(booking.id, "accepted") }) { Text("Accept") }
+                            OutlinedButton(onClick = { onBookingResponse(booking.id, "declined") }) { Text("Decline") }
+                        } else if (isProvider && booking.status == "accepted") {
+                            Button(onClick = { onBookingResponse(booking.id, "completed") }) { Text("Mark complete") }
+                        } else if (!isProvider && booking.status in setOf("requested", "accepted")) {
+                            OutlinedButton(onClick = { onBookingResponse(booking.id, "cancelled") }) { Text("Cancel request") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ProfileScreen(signedIn: Boolean, name: String, email: String, savedCount: Int, listingCount: Int, onAccount: () -> Unit, onListings: () -> Unit, onConnectPayPal: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Text("Your account", fontSize = 27.sp, fontWeight = FontWeight.Bold)
@@ -1134,6 +1233,7 @@ private fun ProfileScreen(signedIn: Boolean, name: String, email: String, savedC
         ProfileRow("My listings", "$listingCount listings", Icons.Default.Inventory, onListings)
         ProfileRow("Saved items", "$savedCount saved", Icons.Default.Favorite, { tab = 4 })
         ProfileRow("Purchases & orders", "Order history", Icons.Default.ReceiptLong, {})
+        ProfileRow("Offers & bookings", "Manage trade offers and service requests", Icons.Default.Handshake, { showActivity = true; scope.launch { try { refreshAccountData() } catch (e: Exception) { message = e.message ?: "Could not load requests" } } })
         ProfileRow("Connect PayPal", "Set up seller payments and payouts", Icons.Default.AccountBalanceWallet, onConnectPayPal)
         ProfileRow("Seller profile", "Services, ratings and reviews", Icons.Default.Storefront, {})
         Text("Messaging, order history and profile verification are still being completed. Payment activation depends on provider approval.", color = Muted, fontSize = 11.sp)
