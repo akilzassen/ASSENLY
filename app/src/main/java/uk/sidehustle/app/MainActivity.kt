@@ -35,6 +35,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.GoogleMap
@@ -46,6 +49,8 @@ import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.gotrue.handleDeeplinks
 
@@ -199,7 +204,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
             scope.launch {
-                val coords = withContext(Dispatchers.IO) { readLastKnownCoordinates(context) }
+                val coords = withContext(Dispatchers.IO) { requestCurrentCoordinates(context) }
                 currentCoordinates = coords
                 locationLabel = withContext(Dispatchers.IO) {
                     readApproximateArea(context) ?: "Location available"
@@ -933,14 +938,25 @@ private fun ProfileRow(title: String, subtitle: String, icon: androidx.compose.u
 
 
 @Suppress("MissingPermission")
-private fun readLastKnownCoordinates(context: Context): Pair<Double, Double>? {
-    val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-    val providers = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
-    val location = providers.firstNotNullOfOrNull { provider ->
-        try { manager.getLastKnownLocation(provider) } catch (_: SecurityException) { null } catch (_: Exception) { null }
-    } ?: return null
-    return location.latitude to location.longitude
-}
+private suspend fun requestCurrentCoordinates(context: Context): Pair<Double, Double>? =
+    suspendCancellableCoroutine { continuation ->
+        val cancellation = CancellationTokenSource()
+        continuation.invokeOnCancellation { cancellation.cancel() }
+        try {
+            LocationServices.getFusedLocationProviderClient(context)
+                .getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, cancellation.token)
+                .addOnSuccessListener { location ->
+                    if (continuation.isActive) continuation.resume(location?.let { it.latitude to it.longitude })
+                }
+                .addOnFailureListener {
+                    if (continuation.isActive) continuation.resume(null)
+                }
+        } catch (_: SecurityException) {
+            if (continuation.isActive) continuation.resume(null)
+        } catch (_: Exception) {
+            if (continuation.isActive) continuation.resume(null)
+        }
+    }
 
 private fun readApproximateArea(context: Context): String? {
     val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
