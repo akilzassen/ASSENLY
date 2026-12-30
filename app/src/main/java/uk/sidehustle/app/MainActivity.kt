@@ -36,7 +36,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import io.github.jan.supabase.gotrue.auth
+import io.github.jan.supabase.gotrue.handleDeeplinks
 
 private val Ink = Color(0xFFF5F7F5)
 private val Panel = Color(0xFFFFFFFF)
@@ -63,14 +66,27 @@ private val starterListings = listOf(
 )
 
 class MainActivity : ComponentActivity() {
+    private val authVerified = mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MarketplaceApp() }
+        SideHustleSupabase.client.handleDeeplinks(intent) {
+            authVerified.value = true
+        }
+        setContent { MarketplaceApp(authVerified.value) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        SideHustleSupabase.client.handleDeeplinks(intent) {
+            authVerified.value = true
+        }
     }
 }
 
 @Composable
-private fun MarketplaceApp() {
+private fun MarketplaceApp(authVerified: Boolean) {
     var tab by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("All") }
@@ -86,6 +102,26 @@ private fun MarketplaceApp() {
     var authBusy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(authVerified) {
+        if (authVerified) {
+            try {
+                if (MarketplaceBackend.currentUserId() != null) {
+                    signedIn = true
+                    email = SideHustleSupabase.client.auth.currentUserOrNull()?.email ?: email
+                    name = email.substringBefore("@").ifBlank { "Member" }
+                    showAccount = false
+                    message = "Email verified successfully. Your account is ready."
+                    val remote = MarketplaceBackend.loadActiveListings()
+                    listings = remote.map { row ->
+                        Listing(row.title, row.category, row.priceLabel, row.locationName,
+                            "SIDEHUSTLE seller", row.description, row.listingType == "service")
+                    }
+                }
+            } catch (e: Exception) {
+                message = "Email verified, but marketplace refresh failed. Please reopen Explore."
+            }
+        }
+    }
     LaunchedEffect(Unit) {
         try {
             val userId = MarketplaceBackend.currentUserId()
@@ -111,14 +147,23 @@ private fun MarketplaceApp() {
     val context = LocalContext.current
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
-            locationLabel = readApproximateArea(context) ?: "Location available · nearby feed is being prepared"
+            scope.launch {
+                locationLabel = withContext(Dispatchers.IO) {
+                    readApproximateArea(context) ?: "Location available · nearby feed is being prepared"
+                }
+            }
         } else message = "Location permission was declined. You can still browse the marketplace."
     }
     val locateUser = {
         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (fine || coarse) locationLabel = readApproximateArea(context) ?: "Location unavailable · turn on device location"
-        else locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        if (fine || coarse) {
+            scope.launch {
+                locationLabel = withContext(Dispatchers.IO) {
+                    readApproximateArea(context) ?: "Location unavailable · turn on device location"
+                }
+            }
+        } else locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
 
     MaterialTheme(colorScheme = lightColorScheme(primary = Lime, onPrimary = Color.White, background = Ink, surface = Panel, onSurface = MainText, onBackground = MainText, secondary = Color(0xFF47745A))) {
