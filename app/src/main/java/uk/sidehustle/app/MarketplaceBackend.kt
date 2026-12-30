@@ -348,6 +348,30 @@ object MarketplaceBackend {
     )
 
     @Serializable
+    data class NotificationRecord(
+        val id: String,
+        val kind: String,
+        val title: String,
+        val body: String = "",
+        @SerialName("read_at") val readAt: String? = null,
+        @SerialName("created_at") val createdAt: String? = null
+    )
+
+    suspend fun loadNotifications(): List<NotificationRecord> =
+        client.from("notifications").select {
+            order("created_at", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
+            limit(100)
+        }.decodeList()
+
+    suspend fun markNotificationRead(notificationId: String) {
+        authenticatedRestRequest(
+            "notifications?id=eq.$notificationId",
+            "PATCH",
+            org.json.JSONObject().put("read_at", java.time.Instant.now().toString())
+        )
+    }
+
+    @Serializable
     data class OrderView(
         val id: String,
         @SerialName("listing_id") val listingId: String,
