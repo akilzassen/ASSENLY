@@ -35,6 +35,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
+import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.MarkerState
+import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -184,12 +192,23 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
         }
     }
     var locationLabel by remember { mutableStateOf("Location not set") }
+    var currentCoordinates by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var nearbyPins by remember { mutableStateOf<List<MarketplaceBackend.NearbyMapPin>>(emptyList()) }
+    var showMap by remember { mutableStateOf(true) }
     val context = LocalContext.current
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
             scope.launch {
+                val coords = withContext(Dispatchers.IO) { readLastKnownCoordinates(context) }
+                currentCoordinates = coords
                 locationLabel = withContext(Dispatchers.IO) {
-                    readApproximateArea(context) ?: "Location available · nearby feed is being prepared"
+                    readApproximateArea(context) ?: "Location available"
+                }
+                if (coords != null && signedIn) {
+                    try { nearbyPins = MarketplaceBackend.loadNearbyMapPins(coords.first, coords.second) }
+                    catch (e: Exception) { message = "Could not load nearby listings: ${e.message ?: "try again"}" }
+                } else if (coords == null) {
+                    message = "Location permission is on, but no location fix is available yet. Turn on Location and try again."
                 }
             }
         } else message = "Location permission was declined. You can still browse the marketplace."
@@ -199,8 +218,16 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
         val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (fine || coarse) {
             scope.launch {
+                val coords = withContext(Dispatchers.IO) { readLastKnownCoordinates(context) }
+                currentCoordinates = coords
                 locationLabel = withContext(Dispatchers.IO) {
                     readApproximateArea(context) ?: "Location unavailable · turn on device location"
+                }
+                if (coords != null && signedIn) {
+                    try { nearbyPins = MarketplaceBackend.loadNearbyMapPins(coords.first, coords.second) }
+                    catch (e: Exception) { message = "Could not load nearby listings: ${e.message ?: "try again"}" }
+                } else if (!signedIn) {
+                    message = "Sign in to load nearby marketplace listings. Your location stays private."
                 }
             }
         } else locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
@@ -235,7 +262,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                 }
 
                 when {
-                    showPost && !showAccount && !awaitingEmailConfirmation -> PostListingScreen(onCancel = { showPost = false }, onPublish = { title, cat, price, location, desc, service, trade, imageUris ->
+                    showPost && !showAccount && !awaitingEmailConfirmation -> PostListingScreen(onCancel = { showPost = false }, onPublish = { title, cat, price, location, desc, service, trade, imageUris, showApproximateOnMap ->
                         if (!signedIn) {
                             message = "Create an account or sign in before publishing."
                             showAccount = true
@@ -244,6 +271,10 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                             scope.launch {
                                 try {
                                     val id = MarketplaceBackend.publishListing(title, desc, cat, service, price, location, trade)
+                                    if (showApproximateOnMap) {
+                                        val coords = currentCoordinates
+                                        if (coords != null) MarketplaceBackend.savePrivateListingLocation(id, coords.first, coords.second)
+                                    }
                                     imageUris.forEachIndexed { index, uri ->
                                         val path = MarketplaceBackend.uploadListingPhoto(context, id, android.net.Uri.parse(uri))
                                         MarketplaceBackend.attachListingPhoto(id, path, index)
@@ -251,7 +282,7 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                                     listings = listOf(Listing(title, cat, price, location, name, desc, service, imageUris = imageUris, id = id, isTrade = trade)) + listings
                                     showPost = false
                                     tab = 1
-                                    message = "Listing published to the shared marketplace."
+                                    message = if (showApproximateOnMap && currentCoordinates == null) "Listing published. Use your location in Explore first, then edit the listing location to add its map pin." else "Listing published to the shared marketplace."
                                 } catch (e: Exception) {
                                     message = "Could not publish listing: ${e.message ?: "please try again"}"
                                 } finally { authBusy = false }
@@ -348,21 +379,36 @@ private fun MarketplaceApp(authVerified: Boolean, paypalReturnOrderId: String?, 
                     selected != null -> ListingDetail(selected!!, selected!!.title in saved, { saved = if (selected!!.title in saved) saved - selected!!.title else saved + selected!!.title }, { message = "Messaging will be available when online accounts are connected." }, { checkoutListing = selected }, { selected = null })
                     else -> when (tab) {
                         0 -> HomeScreen(listings, query, { query = it }, { selected = it }, { tab = 1 }, { showPost = true }, locationLabel, locateUser)
-                        1 -> ExploreScreen(listings, query, { query = it }, category, { category = it }, { selected = it })
-                        2 -> PostListingScreen(onCancel = { tab = 0 }, onPublish = { title, cat, price, location, desc, service, trade, imageUris ->
+                        1 -> ExploreScreen(
+                            listings, query, { query = it }, category, { category = it },
+                            onOpen = { selected = it },
+                            showMap = showMap,
+                            onToggleMap = { showMap = it },
+                            locationLabel = locationLabel,
+                            pins = nearbyPins,
+                            currentCoordinates = currentCoordinates,
+                            hasLocationPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED,
+                            onRequestLocation = locateUser,
+                            onPinSelected = { id -> listings.firstOrNull { it.id == id }?.let { selected = it } }
+                        )
+                        2 -> PostListingScreen(onCancel = { tab = 0 }, onPublish = { title, cat, price, location, desc, service, trade, imageUris, showApproximateOnMap ->
                             if (!signedIn) { showAccount = true; message = "Sign in or create an account to publish." }
                             else {
                                 authBusy = true
                                 scope.launch {
                                     try {
                                         val id = MarketplaceBackend.publishListing(title, desc, cat, service, price, location, trade)
+                                    if (showApproximateOnMap) {
+                                        val coords = currentCoordinates
+                                        if (coords != null) MarketplaceBackend.savePrivateListingLocation(id, coords.first, coords.second)
+                                    }
                                         imageUris.forEachIndexed { index, uri ->
                                             val path = MarketplaceBackend.uploadListingPhoto(context, id, android.net.Uri.parse(uri))
                                             MarketplaceBackend.attachListingPhoto(id, path, index)
                                         }
                                         listings = listOf(Listing(title, cat, price, location, name, desc, service, imageUris = imageUris, id = id, isTrade = trade)) + listings
                                         tab = 1
-                                        message = "Listing published to the shared marketplace."
+                                        message = if (showApproximateOnMap && currentCoordinates == null) "Listing published. Use your location in Explore first, then edit the listing location to add its map pin." else "Listing published to the shared marketplace."
                                     } catch (e: Exception) { message = "Could not publish listing: ${e.message ?: "please try again"}" }
                                     finally { authBusy = false }
                                 }
@@ -540,7 +586,7 @@ private fun CheckoutScreen(listing: Listing, onBack: () -> Unit, onContinue: (St
 }
 
 @Composable
-private fun PostListingScreen(onCancel: () -> Unit, onPublish: (String, String, String, String, String, Boolean, Boolean, List<String>) -> Unit) {
+private fun PostListingScreen(onCancel: () -> Unit, onPublish: (String, String, String, String, String, Boolean, Boolean, List<String>, Boolean) -> Unit) {
     var title by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("") }
@@ -549,6 +595,7 @@ private fun PostListingScreen(onCancel: () -> Unit, onPublish: (String, String, 
     var service by remember { mutableStateOf(false) }
     var trade by remember { mutableStateOf(false) }
     var selectedPhotos by remember { mutableStateOf<List<String>>(emptyList()) }
+    var showApproximateOnMap by remember { mutableStateOf(false) }
     val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 8)
     ) { uris -> selectedPhotos = uris.map { it.toString() } }
@@ -577,6 +624,17 @@ private fun PostListingScreen(onCancel: () -> Unit, onPublish: (String, String, 
             OutlinedTextField(price, { price = it }, Modifier.fillMaxWidth(), placeholder = { Text(if (service) "e.g. From £25 or £20/hour" else if (trade) "e.g. Swap for a gaming laptop or similar value" else "e.g. £50 or Open to offers") })
             Text("LOCATION", color = Muted, fontSize = 10.sp)
             OutlinedTextField(location, { location = it }, Modifier.fillMaxWidth(), placeholder = { Text("Town or postcode area") })
+            Surface(color = SoftPanel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = showApproximateOnMap, onCheckedChange = { showApproximateOnMap = it })
+                        Column(Modifier.weight(1f)) {
+                            Text("Show approximate area on map", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("Your exact address and coordinates are never shown publicly.", color = Muted, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
             Text("PHOTOS", color = Muted, fontSize = 10.sp)
             Text("Add up to 8 clear photos of your item, work or service.", color = Muted, fontSize = 11.sp)
             OutlinedButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.fillMaxWidth()) {
@@ -602,7 +660,7 @@ private fun PostListingScreen(onCancel: () -> Unit, onPublish: (String, String, 
             Text("DESCRIPTION", color = Muted, fontSize = 10.sp)
             OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth().height(120.dp), placeholder = { Text("Describe condition, details, availability or what is included…") })
             Text("Photos are currently attached to this device preview. Shared online photo storage will be connected before public launch.", color = Muted, fontSize = 11.sp)
-            Button(onClick = { if (title.isNotBlank() && price.isNotBlank() && location.isNotBlank()) onPublish(title, category, price, location, description, service, trade, selectedPhotos) }, enabled = title.isNotBlank() && price.isNotBlank() && location.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Preview listing") }
+            Button(onClick = { if (title.isNotBlank() && price.isNotBlank() && location.isNotBlank()) onPublish(title, category, price, location, description, service, trade, selectedPhotos, showApproximateOnMap) }, enabled = title.isNotBlank() && price.isNotBlank() && location.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Preview listing") }
             TextButton(onClick = onCancel) { Text("Cancel") }
         }
     }
@@ -773,6 +831,15 @@ private fun ProfileRow(title: String, subtitle: String, icon: androidx.compose.u
 
 
 @Suppress("MissingPermission")
+private fun readLastKnownCoordinates(context: Context): Pair<Double, Double>? {
+    val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    val providers = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+    val location = providers.firstNotNullOfOrNull { provider ->
+        try { manager.getLastKnownLocation(provider) } catch (_: SecurityException) { null } catch (_: Exception) { null }
+    } ?: return null
+    return location.latitude to location.longitude
+}
+
 private fun readApproximateArea(context: Context): String? {
     val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     val providers = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
