@@ -1,6 +1,6 @@
-# SIDEHUSTLE UK
+# ASSENLY
 
-An Android app for discovering and evaluating UK side-income opportunities.
+An Android app for discovering and evaluating global marketplace opportunities.
 
 ## Status
 Initial project setup is being built. The app will distinguish researched opportunities from illustrative examples and show source/update information for live data.
