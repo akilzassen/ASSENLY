@@ -154,3 +154,24 @@ body{background:var(--paper);color:var(--ink);font-family:'DM Sans',sans-serif}
  .site-footer{padding:18px 16px;gap:10px;flex-wrap:wrap}
  .site-footer .brand-wordmark{width:122px;height:43px}
 }
+
+
+/* ASSENLY champagne & ivory brand refresh — no green palette */
+:root{--ink:#171613;--muted:#77736b;--paper:#fbfaf7;--white:#fff;--lime:#c9a15c;--line:#e9e3d9;--dark:#171613;--soft:#f4efe6;--accent:#b58a45}
+body{background:var(--paper);color:var(--ink)}
+.announcement{background:#171613;color:#f4ead8}.announcement span+span{color:#c9b99e}
+.site-header{background:#fff;border-bottom-color:#e9e3d9}
+.main-nav a{color:#77736b}.main-nav a.active,.main-nav a:hover{color:#171613}.main-nav a.active:after{background:#b58a45}
+.button-dark,.search-box button{background:#171613;color:#fff}.button-lime{background:#b58a45;color:#fff}.button-outline{border-color:#d8c9ae;color:#171613}.button:hover{box-shadow:0 8px 18px #17161318}
+.eyebrow,.section-kicker{color:#a47a3d}.eyebrow-dot{background:#b58a45;box-shadow:0 0 0 4px #b58a4525}
+.hero{background:#f4efe7}.hero h1 em,.how-intro h2 em,.closing-banner h2 em{color:#ad8449}.hero-description{color:#716c63}.hero-proof{color:#716c63}.hero-proof b{color:#ad8449}
+.visual-backdrop{background:#e9dfcf}.photo-small{border-color:#f4efe7}.note-icon{background:#f5eddf;color:#a47a3d}.note-spark{background:#171613;color:#d7b77e}
+.category-tile{color:#625d55}.category-tile:hover,.category-tile.selected{border-color:#d7c19b;background:#faf6ee;color:#624a29}.category-icon{color:#ad8449}
+.section-heading h2 span{color:#ad8449}.see-all span{color:#ad8449}.filter-pill.active{background:#f4ecdf;border-color:#e8d9bf;color:#624a29}.listing-image{background:#f1ece4;color:#a58b64}.listing-tag{color:#72562d}.listing-category{color:#a47a3d}.listing-location{color:#898176}.empty-state{border-color:#e3d6c1}.empty-art{color:#ad8449}
+.how-section{background:#f1ece4}.step-number{color:#ad8449}.step-icon{color:#ad8449}.how-steps article{border-left-color:#dfd3c1}.how-steps p{color:#716c63}
+.closing-banner{background:#171613}.closing-banner .section-kicker{color:#d7b77e}.site-footer{background:#fff;color:#817a70}
+.modal{background:#171613b8}.modal-panel{background:#fff}.modal-panel>p{color:#77736b}.auth-tab.active{border-bottom-color:#b58a45}.modal form input{outline-color:#b58a45}.form-message{color:#82612f}.detail-image{background:#f1ece4}.detail-type{color:#a47a3d}.detail-location{color:#898176}.seller-mini{border-color:#e9e3d9}.toast{background:#171613}
+.map-section{background:#fff}.map-section .section-heading h2 em{color:#ad8449}.market-map{background:#f1ece4;border-color:#e9e3d9}.map-placeholder{color:#716c63}.map-placeholder span{color:#ad8449}.map-privacy{color:#898176}.refresh-button{color:#9a7138}.sell-panel form input:not([type=checkbox]),.sell-panel form select,.sell-panel form textarea,.profile-form input,.profile-form textarea{outline-color:#b58a45}.check-label input{accent-color:#b58a45}.dash-tab{background:#f4efe7;color:#716c63}.dash-tab.active{background:#f1e6d4;color:#654c2b}.small-action{background:#f4ecdf;color:#76572d}
+/* Remove any remaining legacy green accents from secondary screens */
+:where(a,button,.listing-card,.map-section,.dashboard-panel,.chat-panel,.sell-panel) :where(.active,.selected){--accent:#b58a45}
+@media(max-width:720px){.hero{background:#f4efe7}}
