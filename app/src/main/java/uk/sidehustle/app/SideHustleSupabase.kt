@@ -7,7 +7,7 @@ import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.storage.Storage
 
 /**
- * Shared Supabase client for SIDEHUSTLE UK.
+ * Shared Supabase client for ASSENLY.
  * The publishable key is intended for client applications; access is controlled by RLS.
  * Never put a service-role key in the Android app.
  */
