@@ -5,3 +5,152 @@
 
 /* ASSENLY signature identity */
 :root{--ink:#171411;--dark:#11100e;--accent:#b58a3b;--lime:#d8b56c}.site-header{background:#fff}.brand-wordmark{width:176px;height:58px}.site-footer .brand-wordmark{width:160px;height:54px}.modal-brand{margin:0 0 18px}.modal-brand img{width:100%;height:auto}@media(max-width:720px){.brand-wordmark{width:142px;height:47px}.site-footer .brand-wordmark{width:140px;height:46px}}
+
+
+/* ASSENLY visual refresh — warm, simple and welcoming */
+:root{
+ --ink:#292d29;--muted:#737b73;--paper:#faf9f6;--white:#fff;
+ --lime:#e5c98e;--line:#e9e7df;--dark:#34443a;--soft:#edf1e9;--accent:#b58b4d;
+}
+body{background:var(--paper);color:var(--ink);font-family:'DM Sans',sans-serif}
+.announcement{background:#eef1e9;color:#697366;height:32px;font-size:9px;letter-spacing:1.1px}
+.announcement span+span{color:#899187}
+.site-header{height:76px;padding:0 max(5%,calc((100% - 1320px)/2));background:#fff;border-bottom:1px solid #eeece6}
+.brand-wordmark{width:176px;height:58px}
+.main-nav{gap:32px}
+.main-nav a{font-size:12px;color:#777d76}
+.main-nav a.active:after{height:2px;background:#c5a36a}
+.header-actions{gap:17px}
+.text-action{font-size:12px;color:#454b45}
+.button{border-radius:999px;min-height:45px;padding:0 21px;font-size:12px;font-weight:700;gap:12px;box-shadow:none}
+.button:hover{transform:translateY(-1px);box-shadow:0 7px 18px #26372c12}
+.button-dark{background:#35473b;color:#fff}
+.button-lime{background:#e6d1a6;color:#3e4039}
+.button-outline{border:1px solid #d9d8d0;color:#454b45}
+.hero{min-height:550px;padding:68px max(7%,calc((100% - 1240px)/2)) 60px;grid-template-columns:1fr 1fr;gap:7%;background:#eef1e9}
+.hero-copy{max-width:540px}
+.eyebrow,.section-kicker{font-size:9px;letter-spacing:1.45px;color:#8b7959}
+.eyebrow-dot{background:#c6a36b;box-shadow:0 0 0 4px #c6a36b20}
+.hero h1{font:700 clamp(48px,5.1vw,68px)/1.04 Manrope,sans-serif;letter-spacing:-3.7px;margin:22px 0 18px;color:#303a32}
+.hero h1 em,.how-intro h2 em,.closing-banner h2 em,.map-section .section-heading h2 em{font-family:'Allura',cursive;font-size:1.12em;font-weight:400;color:#9d8153}
+.hero-description{max-width:440px;color:#69736a;font-size:14px;line-height:1.85}
+.hero-buttons{gap:12px;margin-top:27px}
+.hero-proof{gap:23px;margin-top:40px;color:#6d756d;font-size:10px}
+.hero-proof b{color:#a98a59}
+.hero-visual{height:390px}
+.visual-backdrop{width:84%;height:88%;right:1%;top:5%;background:#dce5d9;border-radius:28px;transform:rotate(0)}
+.photo-main{width:78%;height:345px;border-radius:18px;box-shadow:0 18px 45px #29372b18;transform:none}
+.photo-main:after{inset:55% 0 0}
+.photo-caption{left:22px;bottom:21px}
+.photo-caption span{letter-spacing:1.3px}
+.photo-caption b{font:600 18px Manrope}
+.photo-small{width:27%;height:126px;right:-1%;bottom:15px;border:5px solid #eef1e9;border-radius:14px;transform:none}
+.visual-note{border-radius:12px;box-shadow:0 9px 25px #29372b12;padding:12px 14px}
+.note-top{top:13px;left:-2%}
+.note-bottom{bottom:8px;left:0}
+.note-icon,.note-spark{border-radius:9px;background:#f4eee2;color:#94774d}
+.note-spark{background:#35473b;color:#e6d1a6}
+.category-strip{padding:32px max(7%,calc((100% - 1240px)/2)) 36px;background:#fff;border-bottom:1px solid var(--line)}
+.category-list{gap:11px;margin-top:17px}
+.category-tile{min-height:82px;border:1px solid #eeece6;border-radius:13px;background:#fff;color:#626b62;font-size:10px;font-weight:600}
+.category-tile:hover,.category-tile.selected{border-color:#d8c49e;background:#fbf8f1;color:#4c4b40}
+.category-icon{color:#a98a59}
+.market-section{padding:72px max(7%,calc((100% - 1240px)/2)) 82px}
+.section-heading h2,.how-intro h2{font:700 34px/1.14 Manrope;letter-spacing:-1.6px;color:#303a32}
+.section-heading h2 span{color:#b3915e}
+.section-heading p,.how-intro>p{font-size:12px;color:#7b827a}
+.see-all span{color:#a98a59}
+.market-controls{margin-top:28px}
+.search-box{height:50px;max-width:500px;border:1px solid #e8e6de;border-radius:999px;padding-left:18px}
+.search-box button{border-radius:999px;background:#35473b}
+.filter-pill{border-radius:999px;border-color:#e9e7df;padding:10px 15px;font-size:10px}
+.filter-pill.active{background:#edf1e9;border-color:#edf1e9;color:#435143}
+.listing-grid{gap:17px}
+.listing-card{border:1px solid #eeece6;border-radius:13px;box-shadow:0 2px 8px #27372b05}
+.listing-card:hover{box-shadow:0 13px 28px #27372b12}
+.listing-image{background:#f0f1ec}
+.listing-tag{border-radius:999px;color:#5e675d}
+.listing-content{padding:15px}
+.listing-category{color:#a1875e}
+.listing-content h3{font-size:12px;font-weight:700}
+.listing-price{font:700 18px Manrope;color:#35473b}
+.listing-location{color:#858c83}
+.empty-state{border-radius:14px;border-color:#e2dfd4}
+.how-section{padding:72px max(7%,calc((100% - 1240px)/2));background:#eef1e9;grid-template-columns:.85fr 1.5fr;gap:8%}
+.how-intro h2{font-size:40px}
+.how-steps{gap:22px}
+.how-steps article{border-left-color:#d4dbd0;padding-left:18px}
+.step-number{color:#a68a5d}
+.step-icon{width:42px;height:42px;background:#fff;border-radius:12px;color:#92764d}
+.how-steps h3{font:700 14px Manrope}
+.how-steps p{font-size:10px;color:#747d73}
+.map-section{padding:68px max(7%,calc((100% - 1240px)/2));background:#fff}
+.map-section .section-heading{margin-bottom:22px}
+.map-section .section-heading h2 em{font-size:1.2em}
+.market-map{height:410px;border-radius:15px;background:#edf1e9;border:1px solid #e8e6de}
+.map-placeholder{padding:24px;color:#69736a}
+.map-placeholder span{color:#a98a59}
+.map-placeholder b{font:700 18px Manrope;color:#39443b}
+.map-placeholder small{font-size:11px;line-height:1.6;max-width:440px}
+.map-privacy{font-size:10px;color:#858c83}
+.closing-banner{padding:52px max(7%,calc((100% - 1240px)/2));background:#35473b}
+.closing-banner .section-kicker{color:#e2cfaa}
+.closing-banner h2{font:700 34px/1.15 Manrope;letter-spacing:-1.3px}
+.closing-banner h2 em{color:#e2c795}
+.site-footer{padding:20px max(5%,calc((100% - 1320px)/2));background:#fbfaf7;color:#858b83;border-top:1px solid #eeece6}
+.modal{background:#202a2399;backdrop-filter:blur(4px)}
+.modal-panel{border-radius:16px;box-shadow:0 24px 80px #1d2b2240}
+.modal-close{border-radius:50%}
+.auth-tab.active{border-bottom-color:#b99a68}
+.modal form input,.sell-panel form input:not([type=checkbox]),.sell-panel form select,.sell-panel form textarea,.profile-form input,.profile-form textarea{border-radius:9px;border-color:#e6e4dc}
+.modal form input:focus,.sell-panel form input:focus,.sell-panel form select:focus,.sell-panel form textarea:focus{outline:2px solid #e5d7bc;outline-offset:1px}
+.toast{background:#35473b;border-radius:999px}
+@media(max-width:1050px){
+ .hero{padding-left:5%;padding-right:5%}
+ .category-strip,.market-section,.how-section,.map-section{padding-left:5%;padding-right:5%}
+}
+@media(max-width:720px){
+ .announcement{height:26px;padding:0 16px;font-size:7px;letter-spacing:.9px}
+ .site-header{height:64px;padding:0 16px}
+ .brand-wordmark{width:142px;height:48px}
+ .header-actions{gap:9px}
+ .header-actions .button{min-height:36px;padding:0 13px;font-size:10px}
+ .hero{padding:43px 20px 25px;gap:8px}
+ .hero h1{font-size:53px;letter-spacing:-2.8px;line-height:1.04}
+ .hero-description{font-size:13px;line-height:1.75}
+ .hero-proof{gap:13px;margin-top:27px;font-size:8px}
+ .hero-visual{height:285px;margin-top:12px}
+ .photo-main{width:76%;height:250px;border-radius:15px}
+ .photo-small{width:28%;height:100px;right:0;bottom:10px}
+ .visual-note{padding:9px 10px;border-radius:10px}
+ .note-top{top:0;left:0}
+ .note-bottom{bottom:0;left:0}
+ .visual-note b{font-size:8px}
+ .visual-note small{font-size:7px}
+ .category-strip{padding:26px 16px 28px}
+ .category-tile{flex-basis:92px;border-radius:11px}
+ .market-section{padding:49px 16px 57px}
+ .section-heading h2{font-size:27px;letter-spacing:-1.2px}
+ .market-controls{margin-top:20px}
+ .listing-grid{gap:9px}
+ .listing-card{border-radius:11px}
+ .listing-image{height:142px}
+ .listing-content{padding:10px}
+ .listing-content h3{font-size:10px}
+ .listing-price{font-size:15px}
+ .map-section{padding:48px 16px}
+ .map-section .section-heading{align-items:flex-start;gap:12px}
+ .map-section .section-heading .button{min-height:38px;padding:0 12px;font-size:9px;white-space:nowrap}
+ .market-map{height:340px;border-radius:12px}
+ .how-section{padding:49px 20px;grid-template-columns:1fr;gap:35px}
+ .how-intro h2{font-size:36px}
+ .how-steps{gap:12px}
+ .how-steps article{padding-left:12px}
+ .how-steps h3{font-size:11px}
+ .how-steps p{font-size:9px}
+ .closing-banner{padding:38px 20px;gap:15px}
+ .closing-banner h2{font-size:27px}
+ .closing-banner .button{padding:0 14px;font-size:10px;white-space:nowrap}
+ .site-footer{padding:18px 16px;gap:10px;flex-wrap:wrap}
+ .site-footer .brand-wordmark{width:122px;height:43px}
+}
