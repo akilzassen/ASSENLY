@@ -28,7 +28,7 @@ Deno.serve(async(req)=>{
     }}}],
     products:["EXPRESS_CHECKOUT"],
     legal_consents:[{type:"SHARE_DATA_CONSENT",granted:true}],
-    partner_config_override:{return_url:"https://qhxijnrnbnuxbymgeaqx.supabase.co/functions/v1/paypal-seller-return",return_url_description:"Return to SIDEHUSTLE UK"}
+    partner_config_override:{return_url:"https://qhxijnrnbnuxbymgeaqx.supabase.co/functions/v1/paypal-seller-return",return_url_description:"Return to ASSENLY"}
    })
   });
   const referral=await referralRes.json();
