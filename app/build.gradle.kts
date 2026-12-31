@@ -11,8 +11,8 @@ android {
         applicationId = "uk.sidehustle.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
         buildConfigField("String", "SUPABASE_URL", "\"https://qhxijnrnbnuxbymgeaqx.supabase.co\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_-TcsByZqlEVLWTv_jx35rg_P_1B-z1H\"")
         val mapsKey = providers.gradleProperty("MAPS_API_KEY").orElse(providers.environmentVariable("MAPS_API_KEY")).orElse("YOUR_GOOGLE_MAPS_API_KEY").get()
