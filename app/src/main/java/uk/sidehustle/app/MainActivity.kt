@@ -74,12 +74,12 @@ import kotlin.coroutines.resume
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.gotrue.handleDeeplinks
 
-private val Ink = Color(0xFFF5F7F5)
+private val Ink = Color(0xFFFBFAF7)
 private val Panel = Color(0xFFFFFFFF)
-private val Lime = Color(0xFF218653)
-private val Muted = Color(0xFF68766E)
-private val MainText = Color(0xFF17231D)
-private val SoftPanel = Color(0xFFF0F4F1)
+private val Lime = Color(0xFFB58A45)
+private val Muted = Color(0xFF77736B)
+private val MainText = Color(0xFF171613)
+private val SoftPanel = Color(0xFFF4EFE6)
 
 private val LocalTapFeedback = staticCompositionLocalOf<() -> Unit> { {} }
 
@@ -347,7 +347,7 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
         } else locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
 
-    MaterialTheme(colorScheme = lightColorScheme(primary = Lime, onPrimary = Color.White, background = Ink, surface = Panel, onSurface = MainText, onBackground = MainText, secondary = Color(0xFF47745A))) {
+    MaterialTheme(colorScheme = lightColorScheme(primary = Lime, onPrimary = Color.White, background = Ink, surface = Panel, onSurface = MainText, onBackground = MainText, secondary = Color(0xFFC9A15C))) {
       CompositionLocalProvider(LocalTapFeedback provides tapFeedback) {
         Scaffold(
             containerColor = Ink,
