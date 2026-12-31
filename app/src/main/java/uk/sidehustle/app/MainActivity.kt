@@ -214,7 +214,7 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
             passwordResetMode = true
             showAccount = false
             awaitingEmailConfirmation = false
-            message = "Choose a new password for your SIDEHUSTLE ID."
+            message = "Choose a new password for your SIDEHUSTLE UK account."
         } else if (authVerified) {
             try {
                 if (MarketplaceBackend.currentUserId() != null) {
@@ -424,7 +424,7 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
                                     passwordResetMode = false
                                     signedIn = true
                                     showAccount = false
-                                    message = "Your SIDEHUSTLE ID password has been updated. You can now sign in normally."
+                                    message = "Your SIDEHUSTLE UK account password has been updated. You can now sign in normally."
                                     refreshRemoteListings()
                                     refreshAccountData()
                                 } catch (e: Exception) {
@@ -557,17 +557,17 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
                                 try {
                                     val mayAlreadyExist = MarketplaceBackend.createAccount(name, email, password)
                                     if (mayAlreadyExist) {
-                                        message = "This email may already have a SIDEHUSTLE ID. Try signing in, or use Forgot password to recover it."
+                                        message = "This email may already have a SIDEHUSTLE UK account. Try signing in, or use Forgot password to recover it."
                                     } else {
                                         awaitingEmailConfirmation = true
                                         showAccount = false
-                                        message = "We've requested your SIDEHUSTLE ID confirmation email. Check your inbox and spam folder."
+                                        message = "We've requested your SIDEHUSTLE UK account confirmation email. Check your inbox and spam folder."
                                     }
                                 } catch (e: Exception) {
                                     val detail = e.message ?: "please try again"
                                     message = when {
                                         detail.contains("already registered", ignoreCase = true) ->
-                                            "This email already has a SIDEHUSTLE ID. Sign in or use Forgot password to recover access."
+                                            "This email already has a SIDEHUSTLE UK account. Sign in or use Forgot password to recover access."
                                         detail.contains("email_address_not_authorized", ignoreCase = true) ->
                                             "Email verification is not yet enabled for new customer addresses. SIDEHUSTLE UK needs a verified email provider."
                                         else -> "Account creation failed: $detail"
@@ -584,7 +584,7 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
                                 scope.launch {
                                     try {
                                         MarketplaceBackend.sendPasswordReset(email)
-                                        message = "If a SIDEHUSTLE ID is registered with that email, a password reset link has been sent. Check your inbox and spam folder."
+                                        message = "If a SIDEHUSTLE UK account is registered with that email, a password reset link has been sent. Check your inbox and spam folder."
                                     } catch (e: Exception) {
                                         message = "Could not send a password reset email: ${e.message ?: "please try again"}"
                                     } finally { authBusy = false }
@@ -1467,7 +1467,7 @@ private fun PasswordResetScreen(busy: Boolean, onSave: (String) -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(Icons.Default.LockReset, null, tint = Lime, modifier = Modifier.size(52.dp))
-        Text("Reset your SIDEHUSTLE ID", fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp))
+        Text("Reset your SIDEHUSTLE UK account", fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp))
         Text("Choose a new password to get back into your account.", color = Muted, modifier = Modifier.padding(vertical = 10.dp))
         OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("New password") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
         OutlinedTextField(confirm, { confirm = it }, Modifier.fillMaxWidth(), label = { Text("Confirm new password") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
