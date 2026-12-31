@@ -1,4 +1,4 @@
--- SIDEHUSTLE UK production backend foundation (Supabase / PostgreSQL)
+-- ASSENLY production backend foundation (Supabase / PostgreSQL)
 -- Run in Supabase SQL Editor. All user-owned data is protected by RLS.
 
 create extension if not exists pgcrypto;
