@@ -1,4 +1,4 @@
-# SIDEHUSTLE UK payments
+# ASSENLY payments
 
 ## Checkout options
 
@@ -12,7 +12,7 @@ All customer-facing prices and order totals are calculated and validated by the 
 
 ## Important marketplace requirement
 
-SIDEHUSTLE UK is a marketplace, not a single-seller shop. Before enabling live payments, decide how sellers receive their money. Use the provider's approved marketplace / connected-account product and seller onboarding where available; do not collect buyer funds into a personal account and informally redistribute them. Provider approval, seller identity checks, refunds, disputes/chargebacks, fees, tax records and UK legal/compliance requirements must be addressed before launch. Bitcoin settlement and refunds need a clearly disclosed policy.
+ASSENLY is a marketplace, not a single-seller shop. Before enabling live payments, decide how sellers receive their money. Use the provider's approved marketplace / connected-account product and seller onboarding where available; do not collect buyer funds into a personal account and informally redistribute them. Provider approval, seller identity checks, refunds, disputes/chargebacks, fees, tax records and UK legal/compliance requirements must be addressed before launch. Bitcoin settlement and refunds need a clearly disclosed policy.
 
 ## Database migration
 
