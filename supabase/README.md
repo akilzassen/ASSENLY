@@ -1,4 +1,4 @@
-# SIDEHUSTLE UK backend setup
+# ASSENLY backend setup
 
 The Android app currently has a local preview. This folder defines the production backend foundation using Supabase (Auth, Postgres, Storage and Realtime).
 
