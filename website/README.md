@@ -1,6 +1,6 @@
-# SideHustle UK web app (PWA)
+# Assenly web app (PWA)
 
-This is the first responsive web/PWA client for SideHustle UK. It shares the existing Supabase project and uses only the public publishable key in the browser. It never uses a service-role key.
+This is the first responsive web/PWA client for Assenly. It shares the existing Supabase project and uses only the public publishable key in the browser. It never uses a service-role key.
 
 ## Current scope
 - Responsive landing page and live listing discovery from `public.listings`.
@@ -15,4 +15,4 @@ This is an initial web client, not yet a complete web port of every Android work
 Publish the `website/` directory as the static site root using GitHub Pages, Cloudflare Pages, or another static host. Configure the deployed site URL in Supabase Auth > URL Configuration (Site URL and Redirect URLs). Ensure public listing SELECT and listing image SELECT policies remain enabled.
 
 ## Brand email and domain
-The requested address `sidehustle-uk@SHUK.com` cannot receive mail until the SHUK.com domain is registered and its DNS is configured with an email provider. Domain ownership and mailbox provisioning are separate from this code repository. Once the domain is owned, set MX, SPF, DKIM and DMARC records with the chosen provider, then create the mailbox or forwarding alias. Do not publish the address until it is verified and monitored.
+The requested address `hello@assenly.com` cannot receive mail until the assenly.com domain is registered and its DNS is configured with an email provider. Domain ownership and mailbox provisioning are separate from this code repository. Once the domain is owned, set MX, SPF, DKIM and DMARC records with the chosen provider, then create the mailbox or forwarding alias. Do not publish the address until it is verified and monitored.
