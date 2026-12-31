@@ -1,6 +1,6 @@
 # Marketplace payments setup
 
-SideHustle UK is being built as a marketplace: each order belongs to a buyer and an individual seller; the platform may collect an approved commission; the seller must complete provider onboarding before payouts are enabled.
+Assenly is being built as a marketplace: each order belongs to a buyer and an individual seller; the platform may collect an approved commission; the seller must complete provider onboarding before payouts are enabled.
 
 ## PayPal
 
