@@ -192,7 +192,7 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
             listings = remote.map { row ->
                 val photoUrls = row.id?.let { photosByListing[it] }.orEmpty()
                 Listing(row.title, row.category, row.priceLabel, row.locationName,
-                    "Assenly seller", row.description, row.listingType == "service",
+                    "ASSENLY seller", row.description, row.listingType == "service",
                     imageUris = photoUrls, id = row.id, isTrade = row.listingType == "swap", sellerId = row.sellerId)
             }
         }
@@ -1166,7 +1166,7 @@ private fun PostListingScreen(busy: Boolean = false, onCancel: () -> Unit, curre
             }
             Text("DESCRIPTION", color = Muted, fontSize = 10.sp)
             OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth().height(120.dp), placeholder = { Text("Describe condition, details, availability or what is included…") })
-            Text("Your selected photos are uploaded to secure Assenly storage when you publish.", color = Muted, fontSize = 11.sp)
+            Text("Your selected photos are uploaded to secure ASSENLY storage when you publish.", color = Muted, fontSize = 11.sp)
             Button(onClick = { if (title.isNotBlank() && price.isNotBlank() && location.isNotBlank()) onPublish(title, category, price, location, description, service, trade, selectedPhotos, showApproximateOnMap) }, enabled = !busy && title.isNotBlank() && price.isNotBlank() && location.isNotBlank() && (!showApproximateOnMap || currentLocationReady), modifier = Modifier.fillMaxWidth()) {
                 if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
                 else Text("Publish listing")
