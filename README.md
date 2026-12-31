@@ -1,9 +1,14 @@
 # ASSENLY
 
-An Android app for discovering and evaluating global marketplace opportunities.
+The global ASSENLY marketplace for discovering, buying, selling, swapping and offering services.
 
-## Status
-Initial project setup is being built. The app will distinguish researched opportunities from illustrative examples and show source/update information for live data.
+## Projects
+- `website/` — responsive marketplace website and installable PWA.
+- `app/` — Android application.
+- `supabase/` — shared authentication, database, storage and marketplace backend.
+
+## Branding
+ASSENLY uses a signature wordmark with a continuous gold underline. Existing backend identifiers and Android deep-link schemes are retained for compatibility.
 
 ## Build
-The GitHub Actions workflow builds a debug APK on pushes to `main` and can be run manually.
+GitHub Actions builds the Android app and deploys the website to Cloudflare Pages.
