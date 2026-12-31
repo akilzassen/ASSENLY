@@ -1,4 +1,4 @@
-# SideHustle UK release-readiness audit
+# Assenly release-readiness audit
 
 Last reviewed: 2026-12-30
 
