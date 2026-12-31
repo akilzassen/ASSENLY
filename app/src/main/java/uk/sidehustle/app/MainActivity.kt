@@ -1488,7 +1488,7 @@ private fun AccountScreen(
     var password by remember { mutableStateOf("") }
     var createMode by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Your SIDEHUSTLE account", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("Your ASSENLY account", fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text("Sign in to publish listings and see the shared marketplace.", color = Muted)
         if (createMode) OutlinedTextField(name, onName, Modifier.fillMaxWidth(), label = { Text("Display name") }, singleLine = true)
         OutlinedTextField(email, onEmail, Modifier.fillMaxWidth(), label = { Text("Email address") }, singleLine = true)
