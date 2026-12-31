@@ -22,7 +22,23 @@ Google's setup and key-restriction instructions: https://developers.google.com/m
 
 The Android build workflow reads this secret as an environment variable. The key is not committed to the repository. After adding it, run the **Build SIDEHUSTLE UK APK** workflow again from the Actions tab. A successful build will package the key into the app's Android manifest at build time; never commit the key itself.
 
-## 3. Location and privacy behaviour
+
+## 3. Configure a separate browser key for the website
+
+The website must **not** use the Android-restricted key above. Create a second API key in the same Google Cloud project:
+
+1. Enable **Maps JavaScript API** and make sure billing is active.
+2. Create a separate key named `SideHustle Website Maps`.
+3. Under Application restrictions, choose **Websites (HTTP referrers)** and add:
+   - `https://sidehustle-uk.pages.dev/*`
+   - `https://*.sidehustle-uk.pages.dev/*` (only if you use preview deployments)
+4. Under API restrictions, select **Restrict key** and allow **Maps JavaScript API**.
+5. In GitHub Actions secrets, save this browser key as `GOOGLE_MAPS_WEB_API_KEY`. Keep the Android key under `GOOGLE_MAPS_API_KEY`.
+6. Run the **Deploy website to Cloudflare Pages** workflow. Its configuration step injects the browser key into the deployed website without committing the secret.
+
+Do not paste the Android key into the website secret. Google requires a browser key with HTTP-referrer restrictions for Maps JavaScript API. See https://developers.google.com/maps/documentation/javascript/get-api-key and https://developers.google.com/maps/documentation/javascript/troubleshooting.
+
+## 4. Location and privacy behaviour
 
 - The app requests location only when a user chooses **Near me**, **Use my current area**, or the map's recenter action.
 - Approximate location permission is supported.
