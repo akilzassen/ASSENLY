@@ -1,4 +1,4 @@
-name: Build SIDEHUSTLE UK APK
+name: Build ASSENLY APK
 on:
   push:
     branches: [main]
