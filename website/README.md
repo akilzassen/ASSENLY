@@ -1,6 +1,6 @@
-# Assenly web app (PWA)
+# ASSENLY web app (PWA)
 
-This is the first responsive web/PWA client for Assenly. It shares the existing Supabase project and uses only the public publishable key in the browser. It never uses a service-role key.
+This is the first responsive web/PWA client for ASSENLY. It shares the existing Supabase project and uses only the public publishable key in the browser. It never uses a service-role key.
 
 ## Current scope
 - Responsive landing page and live listing discovery from `public.listings`.
