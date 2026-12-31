@@ -1,4 +1,4 @@
-# Assenly release-readiness audit
+# ASSENLY release-readiness audit
 
 Last reviewed: 2026-12-30
 
