@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
 
     const clientId = Deno.env.get("PAYPAL_CLIENT_ID");
     const clientSecret = Deno.env.get("PAYPAL_CLIENT_SECRET");
-    if (!clientId || !clientSecret) return json({ error: "PayPal is not configured yet. Add the sandbox credentials to Supabase Edge Function secrets." }, 503);
+    if (!clientId || !clientSecret) return json({ error: "PayPal is not configured yet. Add PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET to Supabase Edge Function secrets, and ensure the credentials match PAYPAL_API_BASE (sandbox or live)." }, 503);
     const base = Deno.env.get("PAYPAL_API_BASE") ?? "https://api-m.sandbox.paypal.com";
     const feeBps = Math.max(0, Math.min(2000, Number(Deno.env.get("SIDEHUSTLE_PLATFORM_FEE_BPS") ?? "0")));
     const fee = Math.round(listing.price_pence * feeBps / 10000);
