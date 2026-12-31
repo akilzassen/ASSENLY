@@ -43,13 +43,13 @@ async function detail(id){
  $("bookNow")?.addEventListener("click",()=>book(x));
  $("manageListing")?.addEventListener("click",()=>{closeDetail();dashboard("listings")});
  $("reportListing").addEventListener("click",()=>report(x));
- let seller=[];let paymentAccounts=[];
- try{seller=await req("profiles?select=id,display_name,town,paypal_me_url&id=eq."+x.seller_id);paymentAccounts=await req("seller_payment_accounts?select=provider_merchant_id,onboarding_status,charges_enabled,payouts_enabled&seller_id=eq."+x.seller_id+"&provider=eq.paypal")}catch{}
+ let seller=[];
+ try{seller=await req("profiles?select=id,display_name,town,paypal_me_url&id=eq."+x.seller_id)}catch{}
  if(requestId!==detailRequest||$("listingModal").classList.contains("hidden")||!$("listingModal").classList.contains("is-open"))return;
  const person=seller[0]||{};
  $("sellerMini").innerHTML='<b>'+esc(person.display_name||"ASSENLY member")+'</b><small>Seller · '+esc(person.town||x.location_name||"UK")+'</small>';
  const paymentSlot=$("sellerPaymentSlot");
- if(paymentSlot){const pa=paymentAccounts[0];const active=pa?.onboarding_status==="active"&&pa.charges_enabled&&pa.payouts_enabled;paymentSlot.innerHTML=active?'<button class="button button-lime button-full" id="buyNow">Buy now · Pay with PayPal ↗</button>':'<p class="fine-print">Secure PayPal checkout is not available yet because this seller has not completed PayPal marketplace connection. Contact the seller to arrange payment.</p>';$("buyNow")?.addEventListener("click",()=>buy(x))}
+ if(paymentSlot){paymentSlot.innerHTML='<button class="button button-lime button-full" id="buyNow">Buy now · Pay with PayPal ↗</button>';$("buyNow")?.addEventListener("click",()=>buy(x))}
 }
 function closeDetail(){closeModal("listingModal")}
 async function favourite(id){if(!needAuth())return;try{const q="favourites?select=listing_id&user_id=eq."+user.id+"&listing_id=eq."+id,found=await req(q);if(found.length){await req("favourites?user_id=eq."+user.id+"&listing_id=eq."+id,"DELETE");toast("Removed from saved items")}else{await req("favourites","POST",{user_id:user.id,listing_id:id});toast("Saved to favourites")}}catch(e){toast(e.message)}}
