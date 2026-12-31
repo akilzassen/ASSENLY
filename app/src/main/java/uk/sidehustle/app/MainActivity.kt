@@ -1245,7 +1245,7 @@ private fun ConversationScreen(
             items(messages, key = { it.id ?: "${it.conversationId}-${it.createdAt}-${it.body}" }) { item ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (item.senderId == currentUserId) Arrangement.End else Arrangement.Start) {
                     Surface(
-                        color = if (item.senderId == currentUserId) Color(0xFFE2F3E8) else Panel,
+                        color = if (item.senderId == currentUserId) Color(0xFFF4EFE6) else Panel,
                         shape = RoundedCornerShape(15.dp),
                         modifier = Modifier.widthIn(max = 290.dp)
                     ) {
@@ -1287,7 +1287,7 @@ private fun NotificationScreen(
         if (notifications.isEmpty()) item { Text("You are all caught up. New activity will appear here.", color = Muted, modifier = Modifier.padding(18.dp)) }
         items(notifications, key = { it.id }) { notification ->
             Surface(
-                color = if (notification.readAt == null) Color(0xFFEAF5EE) else Panel,
+                color = if (notification.readAt == null) Color(0xFFF7F1E7) else Panel,
                 shape = RoundedCornerShape(15.dp),
                 modifier = Modifier.fillMaxWidth().sideHustleClickable { if (notification.readAt == null) onRead(notification.id) }
             ) {
@@ -1417,7 +1417,7 @@ private fun EmailConfirmationScreen(
         verticalArrangement = Arrangement.Center
     ) {
         Surface(
-            color = Color(0xFFE8F4EC),
+            color = Color(0xFFF1E6D4),
             shape = RoundedCornerShape(28.dp),
             modifier = Modifier.size(88.dp)
         ) {
