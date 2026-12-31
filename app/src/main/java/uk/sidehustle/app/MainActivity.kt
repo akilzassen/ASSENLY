@@ -192,7 +192,7 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
             listings = remote.map { row ->
                 val photoUrls = row.id?.let { photosByListing[it] }.orEmpty()
                 Listing(row.title, row.category, row.priceLabel, row.locationName,
-                    "SIDEHUSTLE seller", row.description, row.listingType == "service",
+                    "Assenly seller", row.description, row.listingType == "service",
                     imageUris = photoUrls, id = row.id, isTrade = row.listingType == "swap", sellerId = row.sellerId)
             }
         }
@@ -214,7 +214,7 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
             passwordResetMode = true
             showAccount = false
             awaitingEmailConfirmation = false
-            message = "Choose a new password for your SIDEHUSTLE UK account."
+            message = "Choose a new password for your ASSENLY account."
         } else if (authVerified) {
             try {
                 if (MarketplaceBackend.currentUserId() != null) {
@@ -375,7 +375,7 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
             Column(Modifier.fillMaxSize().padding(padding)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("SIDEHUSTLE UK", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
+                        Text("ASSENLY", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
                         Text("Marketplace", color = MainText, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     }
                     IconButton(onClick = { tapFeedback(); soundEnabled = !soundEnabled }) {
@@ -424,7 +424,7 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
                                     passwordResetMode = false
                                     signedIn = true
                                     showAccount = false
-                                    message = "Your SIDEHUSTLE UK account password has been updated. You can now sign in normally."
+                                    message = "Your ASSENLY account password has been updated. You can now sign in normally."
                                     refreshRemoteListings()
                                     refreshAccountData()
                                 } catch (e: Exception) {
@@ -557,19 +557,19 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
                                 try {
                                     val mayAlreadyExist = MarketplaceBackend.createAccount(name, email, password)
                                     if (mayAlreadyExist) {
-                                        message = "This email may already have a SIDEHUSTLE UK account. Try signing in, or use Forgot password to recover it."
+                                        message = "This email may already have a ASSENLY account. Try signing in, or use Forgot password to recover it."
                                     } else {
                                         awaitingEmailConfirmation = true
                                         showAccount = false
-                                        message = "We've requested your SIDEHUSTLE UK account confirmation email. Check your inbox and spam folder."
+                                        message = "We've requested your ASSENLY account confirmation email. Check your inbox and spam folder."
                                     }
                                 } catch (e: Exception) {
                                     val detail = e.message ?: "please try again"
                                     message = when {
                                         detail.contains("already registered", ignoreCase = true) ->
-                                            "This email already has a SIDEHUSTLE UK account. Sign in or use Forgot password to recover access."
+                                            "This email already has a ASSENLY account. Sign in or use Forgot password to recover access."
                                         detail.contains("email_address_not_authorized", ignoreCase = true) ->
-                                            "Email verification is not yet enabled for new customer addresses. SIDEHUSTLE UK needs a verified email provider."
+                                            "Email verification is not yet enabled for new customer addresses. ASSENLY needs a verified email provider."
                                         else -> "Account creation failed: $detail"
                                     }
                                 }
@@ -584,7 +584,7 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
                                 scope.launch {
                                     try {
                                         MarketplaceBackend.sendPasswordReset(email)
-                                        message = "If a SIDEHUSTLE UK account is registered with that email, a password reset link has been sent. Check your inbox and spam folder."
+                                        message = "If a ASSENLY account is registered with that email, a password reset link has been sent. Check your inbox and spam folder."
                                     } catch (e: Exception) {
                                         message = "Could not send a password reset email: ${e.message ?: "please try again"}"
                                     } finally { authBusy = false }
@@ -611,7 +611,7 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
                                 try {
                                     val payment = MarketplaceBackend.createPayPalOrder(item!!.id!!)
                                     context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(payment.approvalUrl)))
-                                    message = "Continue securely with PayPal. Return to SIDEHUSTLE UK after approving."
+                                    message = "Continue securely with PayPal. Return to ASSENLY after approving."
                                 } catch (e: Exception) {
                                     message = "Could not start PayPal checkout: ${e.message ?: "please try again"}"
                                 } finally { authBusy = false }
@@ -763,7 +763,7 @@ private fun MarketplaceApp(authVerified: Boolean, passwordRecovery: Boolean, pay
                                     try {
                                         val url = MarketplaceBackend.startPayPalSellerOnboarding()
                                         context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
-                                        message = "Complete PayPal seller onboarding, then return to SIDEHUSTLE UK."
+                                        message = "Complete PayPal seller onboarding, then return to ASSENLY."
                                     } catch (e: Exception) { message = "Could not start PayPal seller setup: ${e.message ?: "please try again"}" }
                                     finally { authBusy = false }
                                 }
@@ -1166,7 +1166,7 @@ private fun PostListingScreen(busy: Boolean = false, onCancel: () -> Unit, curre
             }
             Text("DESCRIPTION", color = Muted, fontSize = 10.sp)
             OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth().height(120.dp), placeholder = { Text("Describe condition, details, availability or what is included…") })
-            Text("Your selected photos are uploaded to secure SideHustle storage when you publish.", color = Muted, fontSize = 11.sp)
+            Text("Your selected photos are uploaded to secure Assenly storage when you publish.", color = Muted, fontSize = 11.sp)
             Button(onClick = { if (title.isNotBlank() && price.isNotBlank() && location.isNotBlank()) onPublish(title, category, price, location, description, service, trade, selectedPhotos, showApproximateOnMap) }, enabled = !busy && title.isNotBlank() && price.isNotBlank() && location.isNotBlank() && (!showApproximateOnMap || currentLocationReady), modifier = Modifier.fillMaxWidth()) {
                 if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
                 else Text("Publish listing")
@@ -1389,7 +1389,7 @@ private fun ProfileScreen(signedIn: Boolean, name: String, email: String, savedC
         Surface(color = Panel, shape = RoundedCornerShape(20.dp), shadowElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp)) {
                 Icon(Icons.Default.AccountCircle, null, tint = Lime, modifier = Modifier.size(48.dp))
-                Text(if (signedIn) name.ifBlank { "Your profile" } else "Welcome to SIDEHUSTLE UK", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                Text(if (signedIn) name.ifBlank { "Your profile" } else "Welcome to ASSENLY", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
                 Text(if (signedIn) email else "Create a personal profile to manage your buying and selling.", color = Muted, fontSize = 12.sp)
                 Button(onClick = onAccount, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) { Text(if (signedIn) "Edit profile" else "Create account / Sign in") }
             }
@@ -1433,7 +1433,7 @@ private fun EmailConfirmationScreen(
         )
         Text(email, color = MainText, fontWeight = FontWeight.SemiBold)
         Text(
-            "Open the email on this device and tap Confirm email. SIDEHUSTLE UK will reopen automatically and finish setting up your account.",
+            "Open the email on this device and tap Confirm email. ASSENLY will reopen automatically and finish setting up your account.",
             color = Muted,
             modifier = Modifier.padding(top = 14.dp)
         )
@@ -1467,7 +1467,7 @@ private fun PasswordResetScreen(busy: Boolean, onSave: (String) -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(Icons.Default.LockReset, null, tint = Lime, modifier = Modifier.size(52.dp))
-        Text("Reset your SIDEHUSTLE UK account", fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp))
+        Text("Reset your ASSENLY account", fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp))
         Text("Choose a new password to get back into your account.", color = Muted, modifier = Modifier.padding(vertical = 10.dp))
         OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("New password") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
         OutlinedTextField(confirm, { confirm = it }, Modifier.fillMaxWidth(), label = { Text("Confirm new password") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
