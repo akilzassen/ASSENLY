@@ -33,14 +33,6 @@ jobs:
           if [ -z "$MAPS_API_KEY" ]; then echo "GOOGLE_MAPS_WEB_API_KEY is missing. Add the browser-restricted website key in GitHub Actions secrets."; exit 1; fi
           node -e 'require("fs").writeFileSync("website/maps-config.js", "window.ASSENLY_MAPS_KEY = " + JSON.stringify(process.env.MAPS_API_KEY) + ";\n")'
           node --check website/maps-config.js
-      - name: Ensure Cloudflare Pages project exists
-        uses: cloudflare/wrangler-action@v3
-        continue-on-error: true
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages project create assenly --production-branch=main
-
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
