@@ -15,7 +15,9 @@ concurrency:
 
 jobs:
   browser-smoke:
-    runs-on: ubuntu-latest
+    # Playwright 1.57 does not provide Chromium dependencies for Ubuntu 26.04 yet.
+    # Pin the supported 24.04 runner so scheduled checks reach the browser tests.
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - name: Check out ASSENLY
