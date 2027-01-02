@@ -22,6 +22,20 @@ async function runViewport(browser, viewport) {
     }
   }
 
+  const legalRoutes = [
+    "./terms.html", "./buyer-seller.html", "./privacy.html",
+    "./cookies.html", "./prohibited.html", "./complaints.html"
+  ];
+  for (const route of legalRoutes) {
+    const response = await page.request.get(new URL(route, BASE_URL).toString());
+    if (!response.ok()) {
+      throw new Error(`Legal route failed (${response.status()}): ${route}`);
+    }
+    const html = await response.text();
+    if (!/<title[\\s>]/i.test(html) || !/<h1[\\s>]/i.test(html)) {
+      throw new Error(`Legal route is missing its document title or main heading: ${route}`);
+    }
+  }
   const brokenAnchors = await page.locator('a[href^="#"]').evaluateAll(links =>
     links.map(link => link.getAttribute("href"))
       .filter(href => href && href !== "#" && !document.getElementById(decodeURIComponent(href.slice(1))))
