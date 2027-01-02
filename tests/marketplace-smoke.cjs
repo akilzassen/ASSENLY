@@ -32,7 +32,7 @@ async function runViewport(browser, viewport) {
       throw new Error(`Legal route failed (${response.status()}): ${route}`);
     }
     const html = await response.text();
-    if (!/<title[\\s>]/i.test(html) || !/<h1[\\s>]/i.test(html)) {
+    if (!/<title[\s>]/i.test(html) || !/<h1[\s>]/i.test(html)) {
       throw new Error(`Legal route is missing its document title or main heading: ${route}`);
     }
   }
